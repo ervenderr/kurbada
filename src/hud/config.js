@@ -18,6 +18,7 @@ export const PACE = {
   step: 5, // metres
   prior: 60, // seconds of riding before the rider's own pace counts as much as the expected one
   memory: 300, // seconds the rider's own pace is averaged over
+  standing: 1, // m/s; slower than this is a stop, which says nothing about the pace after it
 };
 
 // Turn angles in degrees, everything else in metres.
@@ -33,6 +34,7 @@ export const BENDS = {
 
 export const TRIP = {
   finishGap: ROUTE.finishGap, // the ride ends this far before the end of the route, see src/main.js
+  startHour: 10, // the sun in src/core/sky.js stands where it does at about 10 in the morning
   jump: 30, // further than this in one step is being put back on the road after a fall, not riding
 };
 
