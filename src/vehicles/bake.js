@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VEHICLES, wheelsOf } from './config.js';
-import { RECTS } from './decals.js';
+import { RECTS, uvOf } from './decals.js';
 import { Builder, mirrored } from './geometry.js';
 import { STYLE, bodyMaterial, glassMaterial } from './materials.js';
 import { buildBus, buildTruck } from './heavy.js';
@@ -39,7 +39,10 @@ const BODY = {
     const seated = { hip: [0.2, 0], lean: 0, hands: [0.12, 0.27, 0.3], feet: [0.1, -0.32, 0.4], head: 'bare' };
     [[1, 0.0], [1, -1.3], [1, -2.2], [-1, -0.5], [-1, -1.7]].forEach(([s, z], i) => turned(b, -s * Math.PI / 2, [s * 0.74, 0, z], { ...seated, trousers: i % 2 }));
   },
-  sedan: (b) => buildSedan(b, { wheel: { ...VEHICLES.sedan.hub } }),
+  sedan(b) {
+    buildSedan(b, { wheel: { ...VEHICLES.sedan.hub } });
+    addPerson(b, { x: 0.36, hip: [-0.07, -0.1], lean: -0.22, hands: [0.15, 0.29, 0.46], feet: [0.12, -0.33, 0.7], head: 'bare' });
+  },
   suv: buildUtility,
   pickup: buildUtility,
   truck: buildTruck,
@@ -64,8 +67,11 @@ function unify(geometry, layer, sign, hub) {
     g.setAttribute('color', new THREE.BufferAttribute(rgb, 3)).setAttribute('surface', fill(count, [0.06, 0, 0]));
   }
   if (layer !== 'decal') g.setAttribute('uv', fill(count, [1 - 4 / w, 4 / h]));
+  const [left, bottom, right, top] = uvOf(sign, 'plate');
+  const { uv } = g.attributes;
+  const onPlate = (i) => layer === 'decal' && Math.abs(uv.getX(i) * 2 - left - right) < right - left + 1e-4 && Math.abs(uv.getY(i) * 2 - bottom - top) < top - bottom + 1e-4;
   const info = new Float32Array(count * 4);
-  for (let i = 0; i < count; i++) info.set([layer === 'paint' ? 1 : mark?.getX(i) ?? 0, mark?.getY(i) ?? 0, hub?.y ?? 0, hub?.z ?? 0], i * 4);
+  for (let i = 0; i < count; i++) info.set([layer === 'paint' ? 1 : mark?.getX(i) ?? 0, onPlate(i) ? -1 : mark?.getY(i) ?? 0, hub?.y ?? 0, hub?.z ?? 0], i * 4);
   g.setAttribute('info', new THREE.BufferAttribute(info, 4));
   g.deleteAttribute('mark');
   return g;

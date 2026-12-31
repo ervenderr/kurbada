@@ -1,6 +1,7 @@
 // The vehicles on the road round the player: where they appear, how they move and when they leave. No drawing here.
 import { GRAVITY } from '../config.js';
 import { VEHICLES } from '../vehicles/config.js';
+import { plateShift } from '../vehicles/decals.js';
 import { overlaps } from './boxes.js';
 import { CLOTHES, KINDS, PAINTS, PLAYER, TRAFFIC } from './config.js';
 import { createDriver } from './driver.js';
@@ -28,6 +29,7 @@ export function createSim({ route, random, horn = () => {} }) {
   const a = {};
   const b = {};
   let nextId = 1;
+  const plated = {}; // number plates given out, by kind of sign
   let sinceSpawn = 0;
   let turn = 0;
 
@@ -60,12 +62,14 @@ export function createSim({ route, random, horn = () => {} }) {
 
   function make({ kind, model = weighted(KINDS[kind].models), s, dir, want = span(KINDS[kind].speed), lane = span(KINDS[kind].lane) }) {
     const k = KINDS[kind];
+    const { sign } = VEHICLES[model];
+    plated[sign] = (plated[sign] ?? 0) + 1;
     const v = {
       id: nextId++, kind, model, s, dir, want, cruise: lane, lat: lane, goal: lane, latSpeed: 0, turn: 0, speed: 0, vel: 0, offset: 0, accel: 0,
       half: VEHICLES[model].half, wide: VEHICLES[model].half.x, slim: VEHICLES[model].half.x, position: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0, lean: 0, curve: 0, wheel: random() * 6, still: 0,
       lead: null, meet: null, yields: null, pass: null, stop: null, hold: false, evading: false, gone: false, tight: false, held: 0, quiet: 0, think: random() * 0.12, span,
       nextStop: k.stops ? s + dir * span(k.stops[0]) : 0,
-      paint: choose(PAINTS[kind] ?? PAINTS.car), cloth: choose(CLOTHES), lights: [0, 0, 0], level: 2,
+      paint: choose(PAINTS[kind] ?? PAINTS.car), cloth: choose(CLOTHES), plate: plateShift(sign, plated[sign]), lights: [0, 0, 0], level: 2,
       before: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, lean: 0, wheel: 0 }, view: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, lean: 0 },
     };
     place(v);

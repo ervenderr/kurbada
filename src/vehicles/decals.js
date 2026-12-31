@@ -1,20 +1,28 @@
 // Painted signs, plates and stripes, one canvas per kind. All names, plates and routes are invented.
 const PLATE = [0, 0, 256, 96];
+// `plates`: where the grid of numbers starts and how many there are across and down. `plate` is the first of them.
 export const RECTS = {
-  sedan: { size: [256, 128], plate: PLATE },
+  sedan: { size: [1024, 976], plate: PLATE, plates: [0, 4, 10] },
   jeepney: {
-    size: [2048, 1024], plate: PLATE, side: [0, 128, 2048, 384], route: [288, 0, 880, 112], rear: [1184, 0, 640, 112],
+    size: [2048, 1136], plate: [0, 1024, 256, 96], plates: [1024, 7, 1], side: [0, 128, 2048, 384], route: [288, 0, 880, 112], rear: [1184, 0, 640, 112],
     door: [0, 528, 512, 384], visor: [928, 528, 1120, 128], panel: [928, 672, 512, 256],
   },
-  tricycle: { size: [1024, 512], plate: PLATE, side: [0, 112, 384, 384], front: [656, 112, 368, 384], roof: [288, 0, 736, 96] },
-  truck: { size: [1024, 256], plate: PLATE, door: [288, 0, 480, 128], tail: [0, 128, 768, 120] },
-  bus: { size: [2048, 512], plate: PLATE, route: [288, 0, 768, 120], side: [0, 128, 1400, 240], stripe: [1424, 128, 560, 240] },
+  tricycle: { size: [1024, 720], plate: [0, 512, 256, 96], plates: [512, 4, 2], side: [0, 112, 384, 384], front: [656, 112, 368, 384], roof: [288, 0, 736, 96] },
+  truck: { size: [1024, 368], plate: [0, 256, 256, 96], plates: [256, 4, 1], door: [288, 0, 480, 128], tail: [0, 128, 768, 120] },
+  bus: { size: [2048, 624], plate: [0, 512, 256, 96], plates: [512, 7, 1], route: [288, 0, 768, 120], side: [0, 128, 1400, 240], stripe: [1424, 128, 560, 240] },
 };
 
 // [left, bottom, right, top] texture coordinates of a named area.
 export function uvOf(kind, name) {
   const { size: [w, h], [name]: [x, y, rw, rh] } = RECTS[kind];
   return [x / w, 1 - (y + rh) / h, (x + rw) / w, 1 - y / h];
+}
+
+// From the first number plate to number `n`, in texture coordinates.
+export function plateShift(kind, n) {
+  const { size: [w, h], plates: [, across, down] } = RECTS[kind];
+  const i = n % (across * down);
+  return [((i % across) * PLATE[2]) / w, (-Math.floor(i / across) * PLATE[3]) / h, 0];
 }
 
 const SIGN = '"Arial Black", "Helvetica Neue", Arial, sans-serif';
@@ -93,19 +101,29 @@ function swoosh(g, [x, y, w, h], colors) {
   g.restore();
 }
 
-function plate(g, number) {
-  const [x, y, w, h] = PLATE;
-  box(g, PLATE, '#e9e8e0');
+function plate(g, [x, y, w, h], number) {
+  box(g, [x, y, w, h], '#e9e8e0');
   g.strokeStyle = '#23262a';
   g.lineWidth = 5;
   g.strokeRect(x + 6, y + 6, w - 12, h - 12);
   text(g, number, x + w / 2, y + h / 2 + 4, 58, '#1b1e22', { font: '"Arial Narrow", Arial, sans-serif', weight: 700, max: w - 32 });
 }
 
+// Invented numbers, all different.
+const LETTERS = 'BCDFGHJKLMNPRSTVXZ';
+const letters = (i) => [7, 5, 11].map((step, k) => LETTERS[(i * step + 3 + k * 4) % LETTERS.length]).join('');
+const digits = (i, count) => String((i * 3571 + 4172) % 10 ** count).padStart(count, '0');
+function plates(g, kind) {
+  const [top, across, down] = RECTS[kind].plates;
+  for (let i = 0; i < across * down; i++) {
+    const number = kind === 'tricycle' ? `${digits(i, 4)} TX` : `${letters(i)} ${digits(i, kind === 'sedan' ? 4 : 3)}`;
+    plate(g, [(i % across) * PLATE[2], top + Math.floor(i / across) * PLATE[3], PLATE[2], PLATE[3]], number);
+  }
+}
+
 const DRAW = {
-  sedan: (g) => plate(g, 'NKM 4172'),
+  sedan: () => {},
   jeepney(g, r) {
-    plate(g, 'TVN 815');
     const { side, route, rear, door, visor, panel } = r;
     // Side panel: sunset, stripes, name.
     gradient(g, side, ['#0d2f7a', '#1857b8', '#d8371f', '#f3b01b']);
@@ -134,7 +152,6 @@ const DRAW = {
     star(g, panel[0] + panel[2] * 0.78, panel[1] + panel[3] * 0.72, 40, '#fdf3cf');
   },
   tricycle(g, r) {
-    plate(g, '1308 TX');
     const { side, front, roof } = r;
     gradient(g, side, ['#0c7a52', '#0a5c40']);
     swoosh(g, side, ['#f4f1e2', '#f2c21c', '#c8181e', '#f4f1e2']);
@@ -147,7 +164,6 @@ const DRAW = {
     text(g, 'TRICYCLE 047', roof[0] + roof[2] / 2, roof[1] + roof[3] / 2 + 4, 70, '#0a4c35', { max: roof[2] - 40 });
   },
   truck(g, { door, tail }) {
-    plate(g, 'RKL 6038');
     box(g, door, '#f1efe6');
     text(g, 'M. SALONGA', door[0] + door[2] / 2, door[1] + 46, 52, '#1c4d2b', { max: door[2] - 30 });
     text(g, 'GULAY AT PRUTAS', door[0] + door[2] / 2, door[1] + 94, 32, '#1c4d2b', { max: door[2] - 30 });
@@ -155,7 +171,6 @@ const DRAW = {
     text(g, 'INGAT SA BIYAHE', tail[0] + tail[2] / 2, tail[1] + tail[3] / 2 + 4, 78, '#8f1216', { max: tail[2] - 40 });
   },
   bus(g, { route, side, stripe }) {
-    plate(g, 'UVB 731');
     box(g, route, '#0a0c0e');
     text(g, 'TANAY - CUBAO', route[0] + route[2] / 2, route[1] + route[3] / 2 + 4, 84, '#ffb422', { max: route[2] - 60 });
     gradient(g, side, ['#f4f3ee', '#e6e7e4']);
@@ -172,6 +187,7 @@ export function drawDecals(kind) {
   const g = canvas.getContext('2d');
   if (!g) throw new Error(`No 2D canvas for the ${kind} decals`);
   DRAW[kind](g, RECTS[kind]);
+  plates(g, kind);
   box(g, [canvas.width - 8, canvas.height - 8, 8, 8], '#fff'); // parts without a sign point here
   return canvas;
 }
