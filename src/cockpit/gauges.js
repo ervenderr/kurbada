@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { FUEL, RIGS } from './config.js';
 
+// The same time the clock on the wall shows. Redrawn whenever another reading changes, which is often enough.
+const clock = () => new Date().toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }).replace(/ ?[ap]m$/i, '');
 const SWEEP = 2.25; // radians either side of straight up
 export const DIALS = { speed: { max: 200, step: 20 }, rpm: { max: 11, step: 1 } };
 
@@ -97,7 +99,7 @@ const DRAW = {
       g.fillRect(36, 232 - i * 13, 26 + i * 3, 9);
     }
     label(g, `ODO ${(4812 + v.trip / 10).toFixed(1)} km`, 34, 272, 23, on);
-    label(g, '9:52', 478, 272, 26, on, 'right');
+    label(g, clock(), 478, 272, 26, on, 'right');
   },
   // White figures on black, with the revs as a band across the top.
   underbone(g, v, W, H) {
@@ -128,7 +130,7 @@ const DRAW = {
       g.fillRect(28, 226 - i * 9.5, 40 - i * 1.5, 6.5);
     }
     label(g, `${(12630 + v.trip / 10).toFixed(1)} km`, 26, 268, 21, '#9fb7c6');
-    label(g, '9:52', 484, 268, 21, '#9fb7c6', 'right');
+    label(g, clock(), 484, 268, 21, '#9fb7c6', 'right');
   },
   // The small window between the big twin's clocks.
   big(g, v, W, H) {

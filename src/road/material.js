@@ -260,15 +260,6 @@ diffuseColor.rgb = surface.color;
 float shine = 1.0 - surface.rough * 0.75; // grass and soil scatter light; without this the sky whitens them at low angles
 `;
 
-// Thinner haze far away than the scene's own, so the mountains behind stay in sight.
-const FOG = /* glsl */ `
-#ifdef USE_FOG
-  float reach = min(vFogDepth, 1600.0) + max(vFogDepth - 1600.0, 0.0) * 0.42;
-  float fogFactor = 1.0 - exp(-fogDensity * fogDensity * reach * reach);
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, max(fogFactor, smoothstep(5200.0, 6900.0, vFogDepth)));
-#endif
-`;
-
 function groundMaterial(textures, road) {
   const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   if (road) material.defines = { ...material.defines, ROAD: 1 };
@@ -280,8 +271,7 @@ function groundMaterial(textures, road) {
       .replace('#include <map_fragment>', FRAGMENT)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(surface.rough, 0.3, 1.0);')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(facing + surface.lean, 0.0)).xyz);')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= shine;\nmaterial.specularColorBlended *= shine;\nmaterial.specularF90 = shine;')
-      .replace('#include <fog_fragment>', FOG);
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= shine;\nmaterial.specularColorBlended *= shine;\nmaterial.specularF90 = shine;');
   };
   material.customProgramCacheKey = () => (road ? 'road-strip' : 'road-ground');
   return material;

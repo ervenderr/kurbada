@@ -26,8 +26,8 @@ export function installHaze() {
   const chunk = THREE.ShaderChunk;
   chunk.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth;\n varying vec3 vFogRay;\n#endif';
   chunk.fog_vertex = '#ifdef USE_FOG\n vFogDepth = -mvPosition.z;\n vFogRay = (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz;\n#endif';
-  // The road mixes towards fogColor by its own rule, which is also the one below. The name stands for the air in that
-  // direction, so ground, plants and vehicles all fade alike.
+  // fogColor stands for the air in that direction, so ground, plants and vehicles all fade alike. Past 1.6 km the haze
+  // thickens more slowly, so the mountains stay in sight.
   chunk.fog_pars_fragment = `#ifdef USE_FOG
     uniform vec3 fogColor;
     uniform float fogDensity;
