@@ -20,6 +20,7 @@ Your own numbers go in your own `config.js`. Logic must run in Node: `ctx.headle
 - `bike`: `kind`, `spec`, `s`, `offset`, `position`, `yaw`, `lean`, `pitch`, `speed` (m/s), `steerAngle`, `throttle`, `brake`, `rpm`, `gear`, `state` (`riding`, `fallen`), `choose(kind)`, `reset(s?, offset?)`, and `view` = `{ position, yaw, lean, pitch }`, smoothed for drawing. **Anything drawn uses `view`.** `input.steer * spec.maxLean` is roughly the lean it settles at. At exactly 0 it holds the lean the bend needs, without steering back to the lane.
 - `route.place(s, offset).y` is the drawn, crowned and banked surface out to 8 m; `route.at(s).y` is the centre line. `route.bump?.(s, offset)` is surface roughness in metres, not included in any height. A ditch runs at |offset| 5.15 to 6.05 on the uphill side.
 - `roadside.barriers`: `[{ from, to, side, offset }]`, `offset` being the signed position of the rail's face.
+- `roadside.flattenTrees(eye, draw)`: runs `draw()` with every tree as a flat picture, for the mirrors' camera `eye`. Not there when headless.
 - `bike.footDown`, `bike.surface` (`asphalt`, `shoulder`, `ground`), `bike.slip` 0..1. Lean reaches about 1.3 while fallen.
 - `traffic.clear(s, radius)` empties a stretch.
 - `traffic.list`: `[{ id, kind, s, offset, dir (1 with you, -1 oncoming), speed, position, yaw, half: { x, z } }]`.

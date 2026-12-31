@@ -14,6 +14,7 @@ const RIM = 0.06; // empty share of a picture around the plant
 const SMALL = 256; // grass and bushes share a cell four ways
 
 const clock = { uTime: { value: 0 }, uEye: { value: new THREE.Vector3() } };
+const lowEye = { value: new THREE.Vector3() }; // for grass and bushes, which stay models in the mirrors
 
 function patch(source, chunk, code, { replace = false } = {}) {
   const include = `#include <${chunk}>`;
@@ -65,6 +66,7 @@ const NORMAL = 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec
 
 function nearMaterials(textures, reach) {
   const uniforms = { ...clock, uReach: { value: reach } };
+  if (reach < TREE.reach) uniforms.uEye = lowEye;
   const vertex = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = patch(patch(shader.vertexShader, 'common', NEAR_HEAD), 'begin_vertex', NEAR_PLACE);
@@ -280,13 +282,27 @@ export function createFoliage({ scene, renderer, textures }) {
     return new THREE.Mesh(geometry, cards);
   }
 
+  // Near trees are heavy models. A mirror is so small that pictures do for every tree, so while it is drawn the point
+  // the pictures keep clear of moves out of reach ahead of the bike. Grass and bushes are cheap and stay models.
+  function flattenTrees(eye, draw) {
+    const trees = pools.filter(({ reach, mesh }) => reach >= TREE.reach && mesh.visible);
+    const { value } = clock.uEye;
+    eye.getWorldDirection(value).multiplyScalar(-TREE.reach - 30).add(eye.position);
+    for (const { mesh } of trees) mesh.visible = false;
+    draw();
+    for (const { mesh } of trees) mesh.visible = true;
+    value.copy(lowEye.value);
+  }
+
   return {
     flat,
+    flattenTrees,
     plant(garden) { gardens.add(garden); stale = true; },
     remove(garden) { gardens.delete(garden); stale = true; },
     update(dt, eye) {
       clock.uTime.value += dt;
-      clock.uEye.value.set(eye.x, eye.y, eye.z);
+      clock.uEye.value.copy(eye);
+      lowEye.value.copy(eye);
       if (!stale && Math.hypot(eye.x - filled.x, eye.z - filled.z) < REFILL) return;
       stale = false;
       filled.copy(clock.uEye.value);

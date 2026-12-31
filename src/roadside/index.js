@@ -64,6 +64,7 @@ export async function create(ctx) {
   const signMaterial = new THREE.MeshStandardMaterial({ map: drawSigns(KM_START), roughness: 0.55, metalness: 0 });
   const wireMaterial = new THREE.LineBasicMaterial({ color: 0x15171a });
   const foliage = createFoliage({ scene, renderer, textures });
+  ctx.roadside.flattenTrees = foliage.flattenTrees;
   for (const tile of hillForest(route)) {
     const steps = foliage.flat(tile);
     let step = steps.next();

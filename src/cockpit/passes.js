@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import { SHADOW_ONLY } from '../core/renderer.js';
 import { SUN_DIR } from '../core/sky.js';
-import { TREE } from '../roadside/config.js';
 import { MIRRORS, SELF_SHADOW } from './config.js';
 import { SELF } from './materials.js';
 
@@ -36,34 +35,7 @@ export function createSelfShadow(renderer) {
   };
 }
 
-// Near trees are heavy models. Further from a point that the roadside's shaders share (uEye), flat pictures stand in for
-// them. A mirror is so small that pictures do for every tree, so for its view that point moves out of reach ahead of the
-// bike. Grass and bushes are cheap and stay models round the real point.
-function flattenTrees(renderer, scene, eye, draw) {
-  const trees = [];
-  const low = [];
-  let shared = null;
-  for (const mesh of scene.children) {
-    const uniforms = mesh.isMesh && mesh.visible && renderer.properties.get(mesh.material).uniforms;
-    if (!uniforms?.uReach || !uniforms.uEye) continue;
-    if (uniforms.uReach.value < TREE.reach) low.push(uniforms);
-    else {
-      trees.push(mesh);
-      shared = uniforms.uEye;
-    }
-  }
-  if (!shared) return draw();
-  const real = { value: shared.value.clone() };
-  eye.getWorldDirection(shared.value).multiplyScalar(-TREE.reach - 30).add(eye.position);
-  for (const uniforms of low) uniforms.uEye = real;
-  for (const mesh of trees) mesh.visible = false;
-  draw();
-  for (const mesh of trees) mesh.visible = true;
-  for (const uniforms of low) uniforms.uEye = shared;
-  shared.value.copy(real.value);
-}
-
-export function createMirrors({ renderer, scene }) {
+export function createMirrors({ renderer, scene, roadside }) {
   const { width, height, rate, fov, far } = MIRRORS;
   const eye = new THREE.PerspectiveCamera(fov, width / height, 0.4, far);
   const spread = [1, -1].map((side) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), side * 0.075));
@@ -94,7 +66,7 @@ export function createMirrors({ renderer, scene }) {
     renderer.setRenderTarget(target);
     renderer.clear();
     eye.updateMatrixWorld();
-    flattenTrees(renderer, scene, eye, () => renderer.render(scene, eye));
+    roadside.flattenTrees(eye, () => renderer.render(scene, eye));
     renderer.setRenderTarget(null);
     model.group.visible = true;
     renderer.shadowMap.autoUpdate = autoUpdate;
