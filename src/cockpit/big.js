@@ -2,7 +2,7 @@
 // screen, an upside-down fork, a split seat, twin upright tail lamps and a stubby muffler with two outlets. The makers do
 // not publish every size here, so wheelbase, tyres and all the lines of the body are estimates.
 import * as THREE from 'three';
-import { CLEAR, LOOK, V, addControls, addFork, addMirrors, bolt, brakeDisc, facing, hose, inlay, loft, markOn, mudguard, panels, patch, plate, plateHolder, sheet, shock, steps, tint, turned } from './parts.js';
+import { CLEAR, LOOK, V, addControls, addFork, addMirrors, bolt, brakeDisc, facing, hose, inlay, loft, markOn, mudguard, panels, patch, plate, plateHolder, rearGuard, sheet, shock, steps, tint, turned } from './parts.js';
 
 const DARK = tint(LOOK.plastic, 0x2c2e31);
 const MAIN = facing([0, 1.108, 0.655], [0, 0.72, -0.69]);
@@ -96,8 +96,8 @@ function buildBody(b, rig) {
   b.add('trim', loft(b, 'z', [[-0.82, 0, 0.87, 0.035, 0.02, 3], [-0.5, 0, 0.8, 0.09, 0.04, 3], [0, 0, 0.71, 0.1, 0.06, 3]], { around: 18, along: 3 }), DARK);
   b.both('trim', b.box([0.014, 0.075, 0.03], [0.034, 0.875, -0.848], [0.25, 0, 0.12], 0.005), { ...LOOK.tail, glow: 1.2 });
   b.both('trim', b.tube([[0.12, 0.835, -0.46], [0.142, 0.87, -0.55], [0.122, 0.92, -0.71], [0.07, 0.935, -0.79]], 0.012, 10), LOOK.alloy);
-  b.add('trim', patch((u, v) => [v * (0.045 - 0.01 * u), 0.85 - u * 0.3, -0.77 - u * 0.1 + 0.015 * v * v], steps(0, 1, b.n(6)), steps(-1, 1, 4)), DARK);
-  plateHolder(b, 0.61, -0.865);
+  rearGuard(b, [[0.86, -0.64, -0.81, 0.045], [0.77, -0.62, -0.825, 0.066], [0.67, -0.7, -0.84, 0.058], [0.56, -0.79, -0.84, 0.044]], DARK);
+  plateHolder(b, 0.61, -0.87);
   b.both('trim', b.tube([[0.03, 0.72, -0.82], [0.105, 0.725, -0.825]], 0.005, 6), LOOK.black);
   b.both('trim', b.box([0.05, 0.022, 0.03], [0.12, 0.725, -0.825], [0, 0, 0], 0.008), LOOK.amber);
 
@@ -122,8 +122,8 @@ function buildTank(b) {
   // Shoulders: creased panels that stand out from the tank and reach forward past the fork.
   const shoulder = sheet([
     [[0.146, 0.895, 0.75], [0.162, 0.86, 0.785], [0.15, 0.77, 0.7]],
-    [[0.139, 0.96, 0.6], [0.196, 0.895, 0.62], [0.158, 0.68, 0.575]],
-    [[0.128, 0.986, 0.4], [0.21, 0.9, 0.4], [0.16, 0.665, 0.45]],
+    [[0.139, 0.96, 0.6], [0.208, 0.89, 0.62], [0.17, 0.68, 0.575]],
+    [[0.128, 0.986, 0.4], [0.222, 0.895, 0.4], [0.172, 0.655, 0.45]],
     [[0.12, 0.965, 0.2], [0.182, 0.88, 0.19], [0.14, 0.745, 0.22]],
     [[0.092, 0.9, 0.0], [0.135, 0.835, -0.02], [0.115, 0.745, 0.02]],
   ]);
@@ -152,8 +152,23 @@ function buildEngine(b) {
   b.add('trim', b.drum(0.058, 0.012, [0.15, 0.4, 0.17], 'x', 24, 0.94), LOOK.alloy);
   for (let i = 0; i < 6; i++) b.add('trim', b.box([0.17 - (i % 2) * 0.012, 0.018, 0.17], [0, 0.52 + i * 0.018, 0.2 + i * 0.004], [0.24, 0, 0], 0.003), i % 2 ? LOOK.iron : block); // one big cylinder
   b.add('trim', b.box([0.19, 0.09, 0.19], [0, 0.665, 0.23], [0.24, 0, 0], 0.025), LOOK.alloy);
-  b.add('trim', b.box([0.25, 0.25, 0.035], [0, 0.58, 0.47], [0.14, 0, 0], 0.008), LOOK.iron);
-  b.both('trim', b.box([0.025, 0.24, 0.07], [0.135, 0.58, 0.475], [0.14, 0, 0], 0.01), DARK);
+  // Radiator between the tank and the belly pan, boxed in by a shroud that hangs from the tank's shoulders.
+  b.add('trim', b.box([0.27, 0.29, 0.035], [0, 0.575, 0.505], [0.2, 0, 0], 0.008), LOOK.iron);
+  for (let i = 0; i < 9; i++) b.add('trim', b.box([0.25, 0.004, 0.006], [0, 0.46 + i * 0.029, 0.501 + i * 0.0058], [0.2, 0, 0], 0.001), LOOK.gap);
+  const shroud = sheet([
+    [[0.15, 0.8, 0.7], [0.2, 0.79, 0.61], [0.165, 0.77, 0.36]],
+    [[0.148, 0.67, 0.625], [0.208, 0.66, 0.53], [0.165, 0.65, 0.335]],
+    [[0.138, 0.53, 0.55], [0.188, 0.525, 0.475], [0.158, 0.52, 0.36]],
+    [[0.12, 0.39, 0.47], [0.142, 0.385, 0.44], [0.135, 0.38, 0.4]],
+  ]);
+  b.both('trim', panels(b, shroud, [0, 3], [0, 2], { along: 6 }), DARK);
+  b.both('paint', inlay(b, shroud, [[0.6, 1.05], [0.85, 1.75], [2.3, 1.45], [2.6, 1.02]], 0.004));
+  b.both('trim', inlay(b, shroud, [[1.0, 0.2], [1.0, 0.75], [2.3, 0.7], [2.2, 0.2]], 0.003), LOOK.gap); // intake
+  // Headstock cover between the tank and the fork.
+  b.add('trim', loft(b, 'z', [[0.36, 0, 0.79, 0.1, 0.08, 3.4], [0.5, 0, 0.8, 0.11, 0.09, 3.4], [0.62, 0, 0.82, 0.07, 0.09, 3], [0.68, 0, 0.84, 0.045, 0.075, 3]], { around: 20, along: 4 }), DARK);
+  // Air box and throttle body behind the cylinder.
+  b.add('trim', b.box([0.19, 0.17, 0.2], [0, 0.63, -0.02], [0, 0, 0], 0.035), DARK);
+  b.add('trim', b.tube([[0, 0.66, 0.15], [0, 0.64, 0.04]], 0.032, 14), LOOK.black);
   const belly = sheet([[[0, 0.3, 0.46], [0.09, 0.32, 0.44], [0.12, 0.4, 0.42]], [[0, 0.2, 0.3], [0.1, 0.21, 0.3], [0.142, 0.33, 0.28]], [[0, 0.19, 0.0], [0.09, 0.2, 0.0], [0.13, 0.28, -0.02]]]);
   b.both('trim', panels(b, belly, [0, 2], [0, 1]), DARK);
   b.both('paint', panels(b, belly, [0, 2], [1, 2]));
