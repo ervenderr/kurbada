@@ -2,7 +2,7 @@
 // Past their reach a flat picture of the same model, taken at load, stands in. The two dissolve into each other.
 import * as THREE from 'three';
 import { ATLAS } from './atlas.js';
-import { FADE, REFILL, SHADE, TREE } from './config.js';
+import { FADE, LEAF_LIGHT, REFILL, SHADE, TREE } from './config.js';
 import { PLANTS } from './plants.js';
 import { FLAT } from './scatter.js';
 
@@ -52,7 +52,14 @@ const NOISE = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.
 // Light under leaves is leaf-coloured, not sky-coloured, and a crown has no sheen of its own.
 const DULL = 'material.specularColor = material.specularColorBlended = vec3(0.0); material.specularF90 = 0.0;';
 const UNDER = 'reflectedLight.indirectDiffuse *= vec3(1.08, 1.0, 0.66);';
-const dull = (source) => patch(patch(source, 'lights_physical_fragment', DULL), 'lights_fragment_end', UNDER);
+// Sun shining through leaves lights the side turned away from it. Part of it ignores the shadow map: a crown shades
+// itself completely there, while real leaves pass light on to each other. Bark and straw, which are not green, let none through.
+const THROUGH = `
+float leafy = smoothstep(0.02, 0.2, 1.0 - diffuseColor.r / max(diffuseColor.g, 0.001));
+float behind = 0.5 - 0.5 * dot(normal, directLight.direction);
+vec3 passed = directLight.color * ${LEAF_LIGHT.sun.toFixed(2)} * behind + directionalLights[0].color * ${LEAF_LIGHT.scattered.toFixed(2)} * (0.4 + 0.6 * behind);
+reflectedLight.directDiffuse += leafy * passed * BRDF_Lambert(diffuseColor.rgb * vec3(1.0, 1.05, 0.6));`;
+const leafLight = (source) => patch(patch(source, 'lights_physical_fragment', DULL), 'lights_fragment_end', UNDER + THROUGH);
 // Leaves are lit the same from both sides.
 const NORMAL = 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;';
 
@@ -68,7 +75,7 @@ function nearMaterials(textures, reach) {
     shader.vertexShader = patch(shader.vertexShader, 'beginnormal_vertex', 'vec3 objectNormal = turn(normal / iShape.xyx); objectNormal.xz -= lean() * objectNormal.y;', { replace: true });
     let f = patch(shader.fragmentShader, 'common', 'varying vec3 vPlant;');
     f = patch(f, 'alphamap_fragment', LEAF.replace('FADE_TEST', `vPlant.z <= ${NOISE}`));
-    shader.fragmentShader = dull(patch(f, 'normal_fragment_begin', NORMAL, { replace: true }));
+    shader.fragmentShader = leafLight(patch(f, 'normal_fragment_begin', NORMAL, { replace: true }));
   };
   const depth = new THREE.MeshDepthMaterial({ ...textures, alphaTest: 0.42, side: THREE.DoubleSide });
   depth.onBeforeCompile = vertex;
@@ -106,9 +113,10 @@ function farMaterial(map) {
     g = patch(g, 'beginnormal_vertex', FAR_NORMAL, { replace: true });
     shader.vertexShader = patch(g, 'begin_vertex', FAR_PLACE.replace('vec2 toward = normalize(uEye.xz - iPlace.xz + 0.001);', ''));
     let f = patch(shader.fragmentShader, 'common', 'varying vec3 vPlant;\nvarying vec2 vCard;');
-    // small mip levels mix in the picture next door, so the empty rim is cut off
-    f = patch(f, 'alphamap_fragment', `if (max(abs(vCard.x), vCard.y) > ${(1 - RIM / 2).toFixed(3)}) discard; diffuseColor.a = texture2D(map, vMapUv).a;${LEAF.replace('FADE_TEST', `1.0 - vPlant.z > ${NOISE}`)}`, { replace: true });
-    shader.fragmentShader = dull(patch(f, 'normal_fragment_begin', NORMAL, { replace: true }));
+    // small mip levels mix in the picture next door, so the empty rim is cut off. The gaps
+    // between leaves are black there, so colour is divided by how much of it is leaf, or every tree gets a dark outline.
+    f = patch(f, 'alphamap_fragment', `if (max(abs(vCard.x), vCard.y) > ${(1 - RIM / 2).toFixed(3)}) discard; diffuseColor.a = texture2D(map, vMapUv).a; diffuseColor.rgb /= max(diffuseColor.a, 0.2);${LEAF.replace('FADE_TEST', `1.0 - vPlant.z > ${NOISE}`)}`, { replace: true });
+    shader.fragmentShader = leafLight(patch(f, 'normal_fragment_begin', NORMAL, { replace: true }));
   };
   return material;
 }
@@ -129,7 +137,7 @@ function takePictures(renderer, geometries, textures) {
   let small = 0;
   const before = { target: renderer.getRenderTarget(), color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha(), auto: renderer.autoClear };
   renderer.autoClear = false;
-  renderer.setClearColor(0x3c4c20, 0);
+  renderer.setClearColor(0x000000, 0);
   renderer.setRenderTarget(target);
   renderer.clear();
   const jobs = NAMES.filter((name) => PLANTS[name].far !== 0).map((name) => ({ name, big: PLANTS[name].reach === TREE.reach, parts: [[name, 0, 0, 1]] }));
