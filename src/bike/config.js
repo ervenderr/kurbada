@@ -1,31 +1,46 @@
-// Invented bikes. topSpeed in m/s; to60 is seconds from 0 to 60 km/h on the flat. maxLean in radians, brake in m/s².
-// Those two promises are kept by engine.torque and dragArea: test/bike.test.js measures them. Change one, tune the other.
+// Three real bikes, with the makers' figures for the Philippine models. What the makers do not publish is marked "estimate".
+// topSpeed in m/s; to60 is seconds from 0 to 60 km/h on the flat. maxLean in radians, brake in m/s². seat is the height of
+// the rider's eyes, seatHeight that of the seat itself.
+// engine.curve is [rpm, Nm] at full throttle, through the published torque and power peaks; the rest of it is an estimate.
+// engine.reach is m/s at the redline in each gear, engine.braking Nm of drag at the redline: estimates.
+// topSpeed and to60 are kept by reach and dragArea: test/bike.test.js measures them. Change one, tune the other.
 export const BIKES = {
   scooter: {
-    name: 'Scooter 125', cc: 125, mass: 110, topSpeed: 95 / 3.6, to60: 6.5, brake: 7, maxLean: 0.72, seat: 1.32,
-    wheelbase: 1.28, cgHeight: 0.58, grip: 1.02, dragArea: 0.62, agility: 1.1, dive: 0.0095,
+    name: 'Honda Click125', cc: 124.9, mass: 111, wheelbase: 1.28, seatHeight: 0.769,
+    topSpeed: 100 / 3.6, to60: 6.3, // estimates
+    seat: 1.32, brake: 7, maxLean: 0.72, cgHeight: 0.58, grip: 1.02, dragArea: 0.455, agility: 1.1, dive: 0.0095,
     engine: {
-      automatic: true, torque: 11, redline: 9500, idle: 1700, clutch: 4200, braking: 0.16,
-      reach: [15, 34], // m/s at redline in the lowest and highest ratio; the belt picks anything between
+      curve: [[0, 5], [2000, 8], [3500, 10], [5000, 10.8], [7000, 10.4], [8500, 9.634], [9500, 7.6], [10000, 0]],
+      automatic: true, redline: 9500, idle: 1700, clutch: 4200, braking: 1.8, // estimates
+      reach: [12, 34], // the lowest and highest ratio; the belt picks anything between
     },
   },
   underbone: {
-    name: 'Underbone 150', cc: 150, mass: 119, topSpeed: 125 / 3.6, to60: 4.6, brake: 7.5, maxLean: 0.8, seat: 1.36,
-    wheelbase: 1.29, cgHeight: 0.6, grip: 1.14, dragArea: 0.385, agility: 1, dive: 0.0075,
-    engine: { torque: 13.4, redline: 11000, idle: 1500, clutch: 5000, braking: 0.3, reach: [13, 19, 25, 31, 38], shiftTime: 0.16 },
+    name: 'Suzuki Raider R150 Fi', cc: 147.3, mass: 109, wheelbase: 1.28, seatHeight: 0.765,
+    topSpeed: 135 / 3.6, to60: 4.3, // estimates
+    seat: 1.36, brake: 7.5, maxLean: 0.8, cgHeight: 0.6, grip: 1.14, dragArea: 0.345, agility: 1, dive: 0.0075,
+    engine: {
+      curve: [[0, 5], [3000, 9.5], [6000, 12.3], [8500, 13.8], [10000, 12.96], [11500, 10], [12000, 0]],
+      redline: 11500, idle: 1500, clutch: 5000, braking: 4, shiftTime: 0.16, // estimates
+      reach: [12, 19, 25.5, 31.5, 36.5, 42],
+    },
   },
   big: {
-    name: 'Twin 450', cc: 450, mass: 190, topSpeed: 180 / 3.6, to60: 2.7, brake: 8.5, maxLean: 0.87, seat: 1.42,
-    wheelbase: 1.42, cgHeight: 0.62, grip: 1.3, dragArea: 0.45, agility: 0.94, dive: 0.006,
-    engine: { torque: 46.5, redline: 10500, idle: 1300, clutch: 4500, braking: 0.28, reach: [21, 29, 36, 43, 50, 57], shiftTime: 0.12 },
+    name: 'Kawasaki Dominar 400', cc: 373, seatHeight: 0.8, // the seat, mass and wheelbase are estimates
+    mass: 187, wheelbase: 1.453, topSpeed: 155 / 3.6, to60: 3.5, // estimates; with 40 PS, 262 kg with the rider and a gear change this model gets no lower than about 3.4
+    seat: 1.42, brake: 8.5, maxLean: 0.87, cgHeight: 0.62, grip: 1.3, dragArea: 0.52, agility: 0.94, dive: 0.006,
+    engine: {
+      curve: [[0, 14], [2000, 25], [4500, 32], [7000, 35], [8800, 31.93], [9500, 27], [10000, 0]], // of two published powers, 40 PS
+      redline: 9500, idle: 1500, clutch: 5000, braking: 11, shiftTime: 0.12, // estimates
+      reach: [18.5, 26, 32.5, 38, 42.5, 46.5],
+    },
   },
 };
 export const RIDER_MASS = 75;
 export const START = { s: 15, offset: 1.75 };
 
 export const DRIVE = {
-  curve: [[0, 0.5], [0.2, 0.68], [0.45, 0.9], [0.68, 1], [0.85, 0.94], [1, 0.72], [1.06, 0]], // share of redline, share of torque
-  efficiency: 0.88,
+  efficiency: { belt: 0.8, chain: 0.88 }, // share of the engine's push that reaches the road
   airDensity: 1.16,
   rolling: 0.016,
   beltRpm: [0.45, 0.8], // share of redline the scooter's belt holds at closed and full throttle
