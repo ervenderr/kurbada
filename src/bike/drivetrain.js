@@ -17,15 +17,16 @@ export function torqueAt({ curve }, rpm) {
 }
 
 export function createDrivetrain() {
-  const box = { gear: 1, rpm: 0, cut: 0, wait: 0, load: 0 };
+  const box = { gear: 1, rpm: 0, cut: 0, wait: 0, load: 0, throttle: 0 };
 
-  function pickGear(engine, speed, dt) {
+  function pickGear(engine, throttle, speed, dt) {
     const { reach } = engine;
     box.wait -= dt;
     box.cut -= dt;
     if (box.wait > 0) return;
     const share = speed / reach[box.gear - 1];
-    const up = share > mix(...DRIVE.shiftUp, box.load) && box.gear < reach.length;
+    const easing = throttle <= DRIVE.easing * box.load; // a rider going off the gas stays in gear, for the engine to slow him
+    const up = share > (easing ? DRIVE.shiftUp[1] : mix(...DRIVE.shiftUp, box.load)) && box.gear < reach.length;
     const down = share < mix(...DRIVE.shiftDown, box.load) && box.gear > 1;
     if (!up && !down) return;
     box.gear += up ? 1 : -1;
@@ -36,21 +37,24 @@ export function createDrivetrain() {
   return {
     box,
     reset(engine) {
-      Object.assign(box, { gear: 1, rpm: engine.idle, cut: 0, wait: 0, load: 0 });
+      Object.assign(box, { gear: 1, rpm: engine.idle, cut: 0, wait: 0, load: 0, throttle: 0 });
     },
     // Newtons at the tyre, negative when the engine is braking.
     push(engine, throttle, speed, dt) {
-      box.load += (throttle - box.load) * (1 - Math.exp(-dt / DRIVE.loadTime));
+      const opening = throttle > box.throttle; // on its way up it says nothing about how much he wants
+      box.throttle = throttle;
+      box.load += ((opening ? Math.max(throttle, box.load) : throttle) - box.load) * (1 - Math.exp(-dt / DRIVE.loadTime[throttle > 0 ? 1 : 0]));
       let reach;
       if (engine.automatic) reach = clamp(speed / mix(...DRIVE.beltRpm, throttle), ...engine.reach);
       else {
-        pickGear(engine, speed, dt);
+        pickGear(engine, throttle, speed, dt);
         reach = engine.reach[box.gear - 1];
       }
       const wheelRpm = (engine.redline * speed) / reach;
       const slipping = mix(engine.idle, engine.clutch, throttle); // the clutch lets the engine spin faster than the wheel
       const rpm = Math.max(wheelRpm, slipping);
       box.rpm += (rpm - box.rpm) * (1 - Math.exp(-dt / DRIVE.rpmTime));
+      if (wheelRpm < slipping) box.load = throttle; // pulling away: nothing to average yet
       if (box.cut > 0) return 0;
       const drag = wheelRpm > slipping ? (engine.braking * rpm) / engine.redline : 0;
       const torque = throttle * torqueAt(engine, rpm) * (engine.automatic ? efficiency.belt : efficiency.chain) - (1 - throttle) * drag;
