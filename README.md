@@ -51,7 +51,7 @@ Made with [Three.js](https://threejs.org), plain JavaScript and Vite. No game en
 
 ## Status
 
-In progress. All tests pass, but the 12 checks in the plan have not been rerun since the last fixes. The full 10 km speed and memory test has never been properly measured, and phones are untested. The live site runs an earlier version, tagged `round1`.
+In progress. All tests pass, but the 12 checks in the plan have not been rerun since the last fixes. The last 40 s speed test, on a busy Mac at 1080p, did not hold 60 fps (95% of frames within 33 ms, the goal is 17 ms). The full 10 km speed and memory test has never been properly measured, and phones are untested. The live site runs an earlier version, tagged `round1`.
 
 ## Credits
 
