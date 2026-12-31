@@ -40,7 +40,7 @@ function sheet() {
         if (fold) p.y -= Math.abs(c) * fold * Math.sin(Math.PI * Math.min(1, 0.15 + f * 0.8));
         const n = face.clone();
         if (n.y < 0) n.negate();
-        if (dome) n.multiplyScalar(0.35).add(p.clone().sub(dome).normalize()).normalize();
+        if (dome) n.multiplyScalar(0.6).add(p.clone().sub(dome).normalize()).normalize();
         else n.lerp(UP, 0.5).addScaledVector(half, (c * 0.5) / width).normalize();
         return vertex(p, n, at(cell, flip ? (1 - c) / 2 : (c + 1) / 2, f), sway[0] + (sway[1] - sway[0]) * f, shade[0] + (shade[1] - shade[0]) * f);
       });

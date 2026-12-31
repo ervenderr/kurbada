@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CHUNK } from '../src/config.js';
 import { raise } from '../src/roadside/buildings.js';
-import { BARRIER, CLEAR } from '../src/roadside/config.js';
-import { barrier } from '../src/roadside/furniture.js';
+import { BARRIER, CLEAR, POLE } from '../src/roadside/config.js';
+import { barrier, pole } from '../src/roadside/furniture.js';
 import { construct, create } from '../src/roadside/index.js';
 import { createMesher } from '../src/roadside/mesher.js';
 import { createPlan, sightSetback } from '../src/roadside/plan.js';
@@ -114,6 +114,21 @@ test('posts and poles stand off the lanes', () => {
     assert.ok(distance(o.x, o.z) >= BARRIER.offset - 0.5, `${o.kind ?? 'pole'} at ${o.s}`);
     const ditch = route.place(o.s, o.side * 5.05).y - route.place(o.s, o.side * 5.6).y > 0.1;
     if (ditch) assert.ok(distance(o.x, o.z) > 6.2, `${o.kind ?? 'pole'} at ${o.s} stands in the ditch`);
+  }
+});
+
+test('power poles stand upright, on slopes too', () => {
+  for (const [i, o] of plan.poles.entries()) {
+    const solid = createMesher();
+    pole(solid, o, i);
+    const { position } = run(solid.done()).attributes;
+    const middle = (up) => {
+      const ring = Array.from({ length: position.count }, (_, k) => k).filter((k) => Math.abs(position.getY(k) - o.y - up) < 0.02 && Math.hypot(position.getX(k) - o.x, position.getZ(k) - o.z) < 0.5);
+      const [xs, zs] = [ring.map((k) => position.getX(k)), ring.map((k) => position.getZ(k))];
+      return [xs, zs].map((v) => (Math.min(...v) + Math.max(...v)) / 2);
+    };
+    const [foot, top] = [middle(-0.8), middle(POLE.height)];
+    assert.ok(Math.hypot(foot[0] - top[0], foot[1] - top[1]) < 0.05, `the pole at ${o.s} leans`);
   }
 });
 
