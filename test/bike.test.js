@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { GRAVITY, STEP } from '../src/config.js';
+import { BIKES, DRIVE } from '../src/bike/config.js';
+import { createAutopilot } from '../src/core/autopilot.js';
+import { createLoop } from '../src/core/loop.js';
+import { carPark, keyboardRider, madeRoad, mount } from './bike-helpers.js';
+import { realRoute } from './world.js';
+
+const KINDS = Object.keys(BIKES);
+const KMH = 1 / 3.6;
+const DEG = Math.PI / 180;
+const close = (value, want, share, what) => assert.ok(Math.abs(value / want - 1) <= share, `${what}: ${value.toFixed(2)}, wanted ${want.toFixed(2)}`);
+const flat = madeRoad({ length: 8000 });
+
+// Gets to a speed on a huge flat car park and holds it there while `steer` is applied.
+function cruise(kind, speed, route = carPark()) {
+  const rig = mount(kind, route);
+  rig.hold = (steer) => ({ steer, throttle: Math.max(0, Math.min(1, (speed - rig.bike.speed) * 2 + 0.15)), brake: 0 });
+  rig.run(40, { throttle: 1 }, () => rig.bike.speed >= speed);
+  rig.run(3, () => rig.hold(0));
+  return rig;
+}
+
+for (const kind of KINDS) {
+  const spec = BIKES[kind];
+
+  test(`${kind}: 0 to 60 km/h and top speed are what its spec says`, () => {
+    const { bike, run, falls } = mount(kind, flat);
+    const to60 = run(30, { throttle: 1 }, () => bike.speed >= 60 * KMH);
+    close(to60, spec.to60, 0.1, '0 to 60');
+    run(90, { throttle: 1 });
+    close(bike.speed, spec.topSpeed, 0.1, 'top speed');
+    assert.equal(falls.length, 0);
+  });
+
+  test(`${kind}: brakes from 60 km/h at 0.6 to 0.95 g without falling`, () => {
+    const { bike, run, falls } = mount(kind, flat);
+    run(30, { throttle: 1 }, () => bike.speed >= 60 * KMH);
+    const { s, speed } = bike;
+    run(10, { throttle: 0, brake: 1 }, () => bike.speed === 0);
+    const g = speed ** 2 / (2 * (bike.s - s)) / GRAVITY;
+    assert.ok(g >= 0.6 && g <= 0.95, `${g.toFixed(2)} g`);
+    assert.ok(bike.footDown && Math.abs(bike.lean) < 1 * DEG);
+    assert.equal(falls.length, 0);
+  });
+
+  test(`${kind}: in a steady turn the lean matches speed and radius`, () => {
+    for (const [kmh, steer] of [[25, 0.4], [40, -0.5], [50, 0.7], [50, 1], [80, 0.6]]) {
+      const { bike, run, hold } = cruise(kind, kmh * KMH);
+      run(4, () => hold(steer));
+      const [yaw, seconds] = [bike.yaw, 2];
+      run(seconds, () => hold(steer));
+      const rate = (yaw - bike.yaw) / seconds;
+      const radius = bike.speed / rate; // positive to the right, like lean
+      const want = Math.atan(bike.speed ** 2 / (GRAVITY * radius));
+      assert.ok(Math.abs(bike.lean - want) < 2 * DEG, `${kmh} km/h: lean ${(bike.lean / DEG).toFixed(1)}, wanted ${(want / DEG).toFixed(1)}`);
+      assert.ok(Math.abs(bike.lean - steer * spec.maxLean) < 3 * DEG);
+    }
+  });
+
+  test(`${kind}: turning in starts with the bar the other way`, () => {
+    for (const steer of [1, -1]) {
+      const { bike, run, hold } = cruise(kind, 50 * KMH);
+      run(0.1, () => hold(steer));
+      assert.ok(bike.steerAngle * steer < -0.5 * DEG, `bar at ${(bike.steerAngle / DEG).toFixed(2)}`);
+      assert.ok(bike.lean * steer > 0);
+      run(2, () => hold(steer));
+      assert.ok(bike.steerAngle * steer > 0);
+    }
+  });
+
+  test(`${kind}: a tap is a gentle correction, holding gets a confident lean, letting go stands it up`, () => {
+    const { bike, run, hold } = cruise(kind, 60 * KMH);
+    let most = 0;
+    const watch = (steer) => () => { most = Math.max(most, bike.lean); return hold(steer); };
+    run(0.12, watch(1));
+    run(1.5, watch(0));
+    assert.ok(most > 1 * DEG && most < 7 * DEG, `a tap leaned ${(most / DEG).toFixed(1)}`);
+    run(1.2, () => hold(1));
+    assert.ok(bike.lean > 0.85 * spec.maxLean, `held: ${(bike.lean / DEG).toFixed(1)}`);
+    run(1.4, () => hold(0));
+    assert.ok(Math.abs(bike.lean) < 2 * DEG, `let go: ${(bike.lean / DEG).toFixed(1)}`);
+  });
+
+  test(`${kind}: a keyboard rider with slow reactions keeps his lane at 45 to 55 km/h over the whole road`, () => {
+    const route = realRoute();
+    const { ctx, bike, falls, run } = mount(kind, route);
+    const press = keyboardRider(route);
+    let [worst, outside, steps, moving] = [0, 0, 0, 0];
+    run(900, () => {
+      const off = Math.abs(bike.offset - route.laneWidth / 2);
+      worst = Math.max(worst, off);
+      steps++;
+      if (off > 1.4) outside++; // a tyre's width from a line
+      if (bike.speed > 44 * KMH && bike.speed < 57 * KMH) moving++;
+      const keys = press(bike);
+      assert.ok(Object.values(keys).every((k) => k === 0 || Math.abs(k) === 1));
+      return keys;
+    }, () => bike.s > ctx.route.length - 60);
+    assert.deepEqual(falls, []);
+    assert.ok(bike.s > ctx.route.length - 60, `only got to ${bike.s.toFixed(0)} m`);
+    assert.ok(worst < route.laneWidth / 2, `wheels crossed a line, ${worst.toFixed(2)} m from the lane centre`);
+    assert.ok(outside / steps < 0.01, `over a line ${((100 * outside) / steps).toFixed(1)}% of the time`);
+    assert.ok(moving / steps > 0.85, `at 45 to 55 km/h only ${((100 * moving) / steps).toFixed(0)}% of the time`);
+  });
+}
+
+test('the bikes feel different: the big one leans in slowest and pulls hardest', () => {
+  const lag = {};
+  const pull = {};
+  for (const kind of KINDS) {
+    const { bike, run, hold } = cruise(kind, 50 * KMH);
+    lag[kind] = run(3, () => hold(1), () => bike.lean > 0.8 * bike.spec.maxLean);
+    const other = cruise(kind, 50 * KMH, flat);
+    other.run(1, { throttle: 1, steer: 0 });
+    pull[kind] = other.bike.speed - 50 * KMH;
+  }
+  assert.ok(lag.scooter < lag.underbone && lag.underbone < lag.big, JSON.stringify(lag));
+  assert.ok(pull.scooter < pull.underbone && pull.underbone < pull.big, JSON.stringify(pull));
+});
+
+test('at a held 50 km/h the road takes real time: 12:00 per 10 km', () => {
+  const route = realRoute();
+  const { bike, input, falls, run, step } = mount('underbone', route);
+  const steer = createAutopilot({ route });
+  const speed = 50 * KMH;
+  const drive = () => {
+    steer(bike, input);
+    const push = (speed - bike.speed) * 1.5 + 0.2;
+    return { throttle: Math.max(0, Math.min(1, push)), brake: Math.max(0, Math.min(1, -push)) };
+  };
+  run(20, drive, () => bike.speed > speed - 0.1);
+  const from = bike.s;
+  const seconds = run(1000, drive, () => bike.s > route.length - 60);
+  close(seconds * (10000 / (bike.s - from)), 720, 0.02, 'seconds for 10 km');
+  assert.equal(falls.length, 0);
+  step();
+});
+
+test('nothing breaks when every control changes at random for 10 minutes', () => {
+  let seed = 7;
+  const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (const kind of KINDS) {
+    const { bike, run, falls } = mount(kind, realRoute());
+    const keys = { throttle: 0, brake: 0, steer: 0 };
+    run(600, () => {
+      if (random() < 0.05) keys.throttle = random() < 0.6 ? 1 : random();
+      if (random() < 0.05) keys.brake = random() < 0.8 ? 0 : random();
+      if (random() < 0.08) keys.steer = random() < 0.5 ? 0 : random() * 2 - 1;
+      for (const v of [bike.s, bike.offset, bike.yaw, bike.lean, bike.pitch, bike.speed, bike.steerAngle, bike.rpm, bike.slip, ...Object.values(bike.position)]) assert.ok(Number.isFinite(v));
+      assert.ok(bike.speed >= 0 && bike.speed < 60 && Math.abs(bike.lean) < 1.5 && Math.abs(bike.pitch) < 0.8);
+      assert.ok(bike.slip >= 0 && bike.slip <= 1);
+      return keys;
+    });
+    assert.ok(falls.length > 0, 'random riding should fall now and then');
+  }
+});
+
+test('the ride is the same at any frame rate', () => {
+  const ride = (fps) => {
+    const { bike, input, module } = mount('big', realRoute());
+    const frame = createLoop({ step: STEP.dt, maxSteps: STEP.maxPerFrame, fixedUpdate: module.fixedUpdate, update: module.update });
+    for (let i = 0; i < 8 * fps; i++) {
+      const t = i / fps;
+      input.throttle = t < 4 ? 1 : 0.2;
+      input.steer = t >= 2 && t < 2.5 ? -1 : 0;
+      frame(1 / fps);
+    }
+    return [bike.s, bike.offset, bike.lean, bike.speed, bike.rpm];
+  };
+  const at60 = ride(60);
+  for (const fps of [30, 120, 240]) ride(fps).forEach((v, i) => assert.ok(Math.abs(v - at60[i]) < 0.02 * Math.max(1, Math.abs(at60[i])), `${fps} fps: ${v} against ${at60[i]}`));
+});
+
+test('held speed does not make the gearbox hunt, and it shifts through the gears with a power cut', () => {
+  for (const kind of ['underbone', 'big']) {
+    const { bike, run, hold } = cruise(kind, 50 * KMH, flat);
+    let shifts = 0;
+    let gear = bike.gear;
+    run(30, () => { if (bike.gear !== gear) { shifts++; gear = bike.gear; } return hold(0); });
+    assert.ok(shifts <= 2, `${kind} shifted ${shifts} times`);
+    const seen = new Set();
+    run(60, () => { seen.add(bike.gear); return { throttle: 1 }; });
+    assert.ok(seen.size >= 3 && Math.max(...seen) > gear);
+    run(20, { throttle: 0, brake: 1 }, () => bike.speed === 0);
+    run(2, { throttle: 0, brake: 1 });
+    assert.equal(bike.gear, 1);
+  }
+});
+
+test('slopes and engine braking change the speed, and a stopped bike stays put on a slope', () => {
+  const coast = (grade) => {
+    const { bike, run } = mount('underbone', madeRoad({ length: 4000, grade }));
+    run(20, { throttle: 1 }, () => bike.speed >= 14);
+    run(3, { throttle: 0 });
+    return bike.speed;
+  };
+  assert.ok(coast(0.08) < coast(0) - 1 && coast(0) < coast(-0.08) - 1);
+  assert.ok(coast(0) < 14 - 3 * DRIVE.rolling * GRAVITY - 0.5);
+  const { bike, run } = mount('scooter', madeRoad({ grade: -0.1 }));
+  const { s } = bike;
+  run(5, { throttle: 0 });
+  assert.equal(bike.s, s);
+  assert.ok(bike.footDown && bike.speed === 0);
+  assert.ok(bike.pitch < -0.08);
+});
+
+test('braking dives the front and gas lifts it', () => {
+  const { bike, run } = mount('scooter', flat);
+  run(1, { throttle: 1 });
+  assert.ok(bike.pitch > 0.5 * DEG);
+  run(6, { throttle: 1 });
+  run(0.6, { throttle: 0, brake: 1 });
+  assert.ok(bike.pitch < -2 * DEG);
+});
