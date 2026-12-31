@@ -84,6 +84,8 @@ export function createPlan(route) {
     const feature = { kind, s, side, x, z, yaw, floor, low, road, w, d, front, seed: seed + Math.round(s), ...more };
     features.push(feature);
     solids.push({ x, z, r: r * 0.9 });
+    // the yard between the building and the road
+    if (front < 14) for (const u of [-0.33, 0, 0.33]) solids.push({ x: x + Math.cos(yaw) * u * w + Math.sin(yaw) * (d / 2 + 1), z: z - Math.sin(yaw) * u * w + Math.cos(yaw) * (d / 2 + 1), r: Math.max(1.2, w / 5) });
     return feature;
   }
 
@@ -166,7 +168,8 @@ export function createPlan(route) {
     const nearest = route.project(x, z, undefined, 60);
     if (!nearest || Math.abs(nearest.offset) < BARRIER.offset - 0.4) return;
     if (!free(x, z, 0.3)) return;
-    posts.push({ kind, s, side, offset, x, z, yaw: p.yaw + looks, ...more });
+    const behind = barriers.some((b) => b.side === side && s > b.from - 6 && s < b.to + 6); // looks over the rail in front of it
+    posts.push({ kind, s, side, offset, x, z, yaw: p.yaw + looks, lift: behind ? 0.6 : 0, ...more });
   }
   const BACK = Math.PI; // facing riders going towards the finish
   const bends = [];

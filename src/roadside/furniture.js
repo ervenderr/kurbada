@@ -2,7 +2,7 @@
 import { BARRIER, POLE } from './config.js';
 import { PICTURE } from './signs.js';
 
-const ZINC = { tint: 0xa9afb1, rough: 0.42, metal: 0.75 };
+const ZINC = { tint: 0xa9afb1, rough: 0.62, metal: 0.45 };
 // The W of the beam, seen from its end: [out from the post towards the road, height].
 const BEAM = [[0.02, 0.44], [0.085, 0.49], [0.085, 0.545], [0.02, 0.6], [0.085, 0.655], [0.085, 0.71], [0.02, 0.76]];
 const WALL = [[0.28, -0.4], [0.28, 0.08], [0.13, 0.3], [0.09, 0.8], [-0.09, 0.8], [-0.13, 0.3], [-0.28, 0.08], [-0.28, -0.4]];
@@ -77,23 +77,23 @@ export function* barrier(m, route, piece) {
 }
 
 export function post(m, signs, o, ground) {
-  for (const target of [m, signs]) target.origin(o.x, ground, o.z, o.yaw);
+  for (const target of [m, signs]) target.origin(o.x, ground + o.lift, o.z, o.yaw);
   const face = (rect, w, h, y, z) => signs.quad([[-w / 2, y, z], [w / 2, y, z], [w / 2, y + h, z], [-w / 2, y + h, z]], { rect });
   if (o.kind === 'chevron') {
-    m.box(0.2, 1.75, 0.16, { y: -0.4, layer: 'concrete', tint: 0xf2efe6, skip: 'Y' });
+    m.box(0.2, 1.75 + o.lift, 0.16, { y: -0.4 - o.lift, layer: 'concrete', tint: 0xf2efe6, skip: 'Y' });
     for (const y of [0.1, 0.42]) m.box(0.205, 0.16, 0.165, { y, tint: BLACK, skip: 'yY' });
     m.box(0.62, 0.72, 0.05, { y: 0.72, z: 0.1, layer: 'concrete' });
     face(o.left ? PICTURE.chevronLeft : PICTURE.chevronRight, 0.6, 0.7, 0.73, 0.128);
   } else if (o.kind === 'km') {
-    m.box(0.42, 1.25, 0.24, { y: -0.35, layer: 'concrete', tint: 0xf2efe6, skip: 'Y' });
+    m.box(0.42, 1.25 + o.lift, 0.24, { y: -0.35 - o.lift, layer: 'concrete', tint: 0xf2efe6, skip: 'Y' });
     m.box(0.44, 0.1, 0.26, { y: 0.88, tint: YELLOW });
     face(PICTURE.km(o.index), 0.4, 0.8, 0.08, 0.123);
   } else if (o.kind === 'tarp') {
-    for (const x of [-1.9, 1.9]) m.tube([[x, -0.8, 0], [x, 3.5, 0]], 0.05, 5, { layer: 'bamboo' });
+    for (const x of [-1.9, 1.9]) m.tube([[x, -1.4, 0], [x, 3.5, 0]], 0.05, 5, { layer: 'bamboo' });
     m.quad([[1.86, 1.55, -0.01], [-1.86, 1.55, -0.01], [-1.86, 3.4, -0.01], [1.86, 3.4, -0.01]], { tint: 0xd8d6cc });
     face(PICTURE.tarp(o.sign), 3.72, 1.86, 1.55, 0);
   } else {
-    m.tube([[0, -0.5, 0], [0, 2.75, 0]], 0.032, 6, ZINC);
+    m.tube([[0, -1.1, 0], [0, 2.75, 0]], 0.032, 6, ZINC);
     const y = 2.25;
     if (o.kind === 'limit') {
       m.box(0.66, 0.66, 0.012, { y: y - 0.33, z: 0.035, ...ZINC });

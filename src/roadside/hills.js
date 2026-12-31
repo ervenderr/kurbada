@@ -38,9 +38,10 @@ export function hillForest(route) {
         const z = grid.z + (j + (Math.floor(k / n) + rnd()) / n) * size;
         const wood = patches(x, z, 95) * 0.65 + patches(x, z, 33) * 0.35;
         const roll = rnd();
-        if (wood < 0.36 || (far < HILLS.from + size && route.project(x, z, undefined, HILLS.from))) continue;
-        const name = KINDS[Math.floor(roll * KINDS.length)];
-        const scale = (gap > 20 ? 1.45 : 1.1) * rnd.range(0.75, 1.2);
+        if (wood < (gap === HILLS.farGap ? 0.27 : 0.3) || (far < HILLS.from + size && route.project(x, z, undefined, HILLS.from))) continue;
+        const group = gap === HILLS.farGap;
+        const name = group ? 'grove' : KINDS[Math.floor(roll * KINDS.length)];
+        const scale = (group ? 1.25 : 1.3) * rnd.range(0.75, 1.2);
         const y = route.groundHeight(x, z) - 3.2 * scale; // trunks are hidden by the canopy in front
         const key = `${Math.floor(x / HILLS.tile)},${Math.floor(z / HILLS.tile)}`;
         if (!tiles.has(key)) tiles.set(key, []);

@@ -2,10 +2,12 @@
 // Past their reach a flat picture of the same model, taken at load, stands in. The two dissolve into each other.
 import * as THREE from 'three';
 import { ATLAS } from './atlas.js';
-import { FADE, REFILL, SHADE, SLOT } from './config.js';
+import { FADE, REFILL, SHADE, TREE } from './config.js';
 import { PLANTS } from './plants.js';
 
 const NAMES = Object.keys(PLANTS);
+// Several trees in one picture, for hills far away: [kind, across, depth, size].
+const GROVE = [['narra', -9, -3, 1], ['mango', -4.5, 1, 1.05], ['lauan', 0.5, -4, 0.72], ['ipil', 4, 2, 0.95], ['narra', 8.5, -1, 0.85], ['mango', 11.5, 1, 0.8], ['mango', -12, 1, 0.75]];
 const SHEET = { width: 2048, height: 1536, cell: 512, columns: 4 }; // pictures of the plants
 const SMALL = 256; // grass and bushes share a cell four ways
 
@@ -124,31 +126,37 @@ function takePictures(renderer, geometries, textures) {
   renderer.setClearColor(0x3c4c20, 0);
   renderer.setRenderTarget(target);
   renderer.clear();
-  const smallFrom = NAMES.filter((n) => PLANTS[n].reach === PLANTS.mango.reach).length; // cells after the large ones
-  for (const name of NAMES) {
-    const big = PLANTS[name].reach === PLANTS.mango.reach;
-    if (PLANTS[name].far === 0) continue;
+  const jobs = NAMES.filter((name) => PLANTS[name].far !== 0).map((name) => ({ name, big: PLANTS[name].reach === TREE.reach, parts: [[name, 0, 0, 1]] }));
+  jobs.push({ name: 'grove', big: true, parts: GROVE });
+  const smallFrom = jobs.filter(({ big }) => big).length; // cells after the large ones
+  for (const { name, big, parts } of jobs) {
     const size = big ? SHEET.cell : SMALL;
     const slot = big ? large++ : smallFrom + Math.floor(small / 4);
     const x = (slot % SHEET.columns) * SHEET.cell + (big ? 0 : (small % 2) * SMALL);
     const y = Math.floor(slot / SHEET.columns) * SHEET.cell + (big ? 0 : (Math.floor(small / 2) % 2) * SMALL);
     if (!big) small++;
     if (y + size > SHEET.height) throw new Error('The plant picture sheet is full');
-    const box = geometries[name].boundingBox;
+    const box = new THREE.Box3();
+    const meshes = parts.map(([kind, across, back, scale]) => {
+      const mesh = new THREE.Mesh(geometries[kind], material);
+      mesh.position.set(across, 0, back);
+      mesh.scale.setScalar(scale);
+      scene.add(mesh);
+      box.expandByObject(mesh);
+      return mesh;
+    });
     const half = Math.max(-box.min.x, box.max.x);
     const height = box.max.y;
     const pad = 1 + 6 / size;
     Object.assign(camera, { left: -half * pad, right: half * pad, bottom: 0, top: height * pad, near: 0.1, far: 100 });
     camera.position.z = 50;
     camera.updateProjectionMatrix();
-    const mesh = new THREE.Mesh(geometries[name], material);
-    scene.add(mesh);
     target.viewport.set(x, y, size, size);
     target.scissor.set(x, y, size, size);
     target.scissorTest = true;
     renderer.setRenderTarget(target);
     renderer.render(scene, camera);
-    scene.remove(mesh);
+    scene.remove(...meshes);
     pictures[name] = { rect: [x / SHEET.width, y / SHEET.height, size / SHEET.width, size / SHEET.height], width: half * pad * 2, height: height * pad };
   }
   target.viewport.set(0, 0, SHEET.width, SHEET.height);

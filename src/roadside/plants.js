@@ -190,7 +190,7 @@ function coconut(seed) {
     const a = i * 2.39996;
     const f = i / 20;
     const length = rnd.range(3.7, 4.5);
-    s.leaf('coconut', crown, around(a, -0.25 + f * 1.9), sideways(a), { length, width: 1.25, fold: 0.22, droop: length * (0.62 - f * 0.25), steps: 5, sway: [0.22, 0.55], shade: [0.6, 1.05], flip: i % 2 === 1 });
+    s.leaf('coconut', crown, around(a, -0.25 + f * 1.9), sideways(a), { length, width: 1.5, fold: 0.42, droop: length * (0.62 - f * 0.25), steps: 5, sway: [0.22, 0.55], shade: [0.6, 1.05], flip: i % 2 === 1 });
   }
   for (let i = 0; i < 7; i++) {
     const p = crown.clone().add(around(i * 0.9, 0).multiplyScalar(0.24)).add(v(0, -0.25, 0));
@@ -222,7 +222,7 @@ function tree({ seed, cell, bark, tall, trunk, spread, clumps, perClump, size, f
       const root = centre.clone().addScaledVector(out, size * 0.12);
       const dome = middle.clone().lerp(centre, 0.55);
       const inner = 0.42 + 0.2 * f;
-      s.leaf(cell, root, out, sideways(b).applyAxisAngle(out.clone().normalize(), rnd.range(-1, 1)), { length: size * rnd.range(0.85, 1.2), width: size * rnd.range(0.95, 1.3), dome, droop: size * 0.14, sway: [0.08, 0.17], shade: [inner, 0.72 + 0.34 * f + up * 0.1], flip: rnd.chance(0.5) });
+      s.leaf(cell, root, out, sideways(b).applyAxisAngle(out.clone().normalize(), rnd.range(-1, 1)), { length: size * rnd.range(0.7, 1.45), width: size * rnd.range(0.85, 1.3), dome, droop: size * 0.14, sway: [0.08, 0.17], shade: [inner, 0.72 + 0.34 * f + up * 0.1], flip: rnd.chance(0.5) });
     }
   }
   return s.done();
@@ -253,13 +253,13 @@ function bamboo(seed) {
 // `reach` and `most` say how far and how many are drawn as models. `far` thins and widens the cards used beyond that.
 // `radius` keeps plants apart from buildings. `shadow` is only for what throws a shadow worth its cost.
 export const PLANTS = {
-  cogonA: { ...GRASS, make: () => grass('cogonA', { height: 1.55, width: 1.5 }), far: 3, radius: 0.5 },
-  cogonB: { ...GRASS, make: () => grass('cogonB', { height: 1.25, width: 1.5, lean: 0.24 }), far: 3, radius: 0.5 },
-  plumes: { ...GRASS, most: 700, make: () => grass('plumes', { height: 1.9, width: 1.5 }), far: 2, radius: 0.5 },
+  cogonA: { ...GRASS, make: () => grass('cogonA', { height: 1.5, width: 1.9 }), far: 3, radius: 0.5 },
+  cogonB: { ...GRASS, make: () => grass('cogonB', { height: 1.2, width: 2, lean: 0.24 }), far: 3, radius: 0.5 },
+  plumes: { ...GRASS, most: 700, make: () => grass('plumes', { height: 1.9, width: 1.8 }), far: 2, radius: 0.5 },
   weeds: { ...GRASS, most: 1500, make: () => bush('weeds', { radius: 0.4, height: 0.5, cards: 6, size: 0.62, base: 0, seed: 3 }), far: 0, radius: 0.4 },
   fern: { ...GRASS, most: 900, make: fern, far: 0, radius: 0.6 },
   gabi: { ...GRASS, most: 300, make: gabi, far: 0, radius: 0.6 },
-  thicket: { ...BUSH, most: 900, make: thicket, radius: 0.7 },
+  thicket: { ...BUSH, most: 1600, make: thicket, radius: 0.7 },
   shrub: { ...BUSH, make: () => bush('broad', { radius: 1.1, height: 1.7, cards: 20, size: 1.15, seed: 5 }), radius: 1.2, shadow: true },
   cassava: { ...BUSH, make: () => bush('cassava', { radius: 0.9, height: 1.8, cards: 14, size: 1.2, base: 0.3, seed: 9 }), radius: 1, shadow: true },
   bougainvillea: { ...BUSH, most: 60, make: () => bush('bougainvillea', { radius: 1.2, height: 1.9, cards: 22, size: 1.2, seed: 6 }), radius: 1.2, shadow: true },

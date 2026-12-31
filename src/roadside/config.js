@@ -27,6 +27,6 @@ export const HILLS = {
   dense: 240,
   to: 800,
   denseGap: 9,
-  farGap: 20,
+  farGap: 24, // these are pictures of several trees
   tile: 900,
 };

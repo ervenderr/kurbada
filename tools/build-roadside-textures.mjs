@@ -143,13 +143,13 @@ async function paint(CELLS, ATLAS, SURFACES, SIZE) {
   inside('cassava', branch(palmate, { twigs: 6, perTwig: 5, size: 0.34, turn: 0.9, tint: (b) => `saturate(1.05) brightness(${b * 1.5})` }));
   inside('weeds', branch(nettles, { twigs: 9, perTwig: 9, size: 0.17, spread: 1.05, tint: (b) => `saturate(1.05) brightness(${b * 0.85})` }));
   inside('bougainvillea', (w, h) => {
-    branch(island, { twigs: 7, perTwig: 6, size: 0.15, tint: (b) => `hue-rotate(25deg) brightness(${b})` })(w, h);
-    for (let i = 0; i < 260; i++) {
+    branch(island, { twigs: 7, perTwig: 12, size: 0.13, tint: (b) => `hue-rotate(25deg) brightness(${b})` })(w, h);
+    for (let i = 0; i < 150; i++) {
       const a = range(-1.3, 1.3);
       const r = h * range(0.25, 0.8);
       const [x, y] = [w / 2 + Math.sin(a) * r * 0.85, h * 0.9 - Math.cos(a) * r];
       for (let p = 0; p < 3; p++) {
-        g.fillStyle = `hsl(${range(312, 328)} ${range(70, 88)}% ${range(36, 58)}%)`;
+        g.fillStyle = `hsl(${range(312, 328)} ${range(55, 72)}% ${range(34, 54)}%)`;
         g.beginPath();
         g.ellipse(x + Math.cos(p * 2.1) * 6, y + Math.sin(p * 2.1) * 6, 9, 6, p * 2.1, 0, 7);
         g.fill();
@@ -173,18 +173,18 @@ async function paint(CELLS, ATLAS, SURFACES, SIZE) {
   const blades = (count, { height, lean, dry, plumes = 0, width = 5 }) => (w, h) => {
     for (let i = 0; i < count; i++) {
       const z = i / count;
-      const x = w / 2 + (rnd() + rnd() - 1) * w * 0.27;
+      const x = w * range(0.05, 0.95);
       const foot = h * (1 - 0.1 * rnd() * (0.3 + (2 * Math.abs(x - w / 2)) / w)); // an uneven bottom edge
-      const top = h * height * range(0.55, 1);
-      const reach = ((x - w / 2) * 1.35 + range(-1, 1) * w * lean) * (top / h);
+      const top = h * height * range(0.5, 1) * (0.5 + 0.5 * Math.sin(Math.PI * Math.min(0.92, Math.max(0.08, x / w))) ** 0.6);
+      const reach = ((x - w / 2) * 0.3 + range(-1, 1) * w * lean) * (top / h);
       const tip = [x + reach, h - top];
       const mid = [x + reach * 0.25, h - top * 0.68];
       const old = rnd() < dry;
       const light = 17 + z * 24;
       const ink = g.createLinearGradient(0, h, 0, h - top);
-      ink.addColorStop(0, `hsl(${old ? 44 : 78} ${old ? 30 : 38}% ${light * 0.6}%)`);
-      ink.addColorStop(0.55, `hsl(${old ? 45 : range(76, 92)} ${old ? 40 : 46}% ${light}%)`);
-      ink.addColorStop(1, `hsl(${range(46, 66)} 42% ${light + 14}%)`);
+      ink.addColorStop(0, `hsl(${old ? 46 : 88} ${old ? 30 : 38}% ${light * 0.6}%)`);
+      ink.addColorStop(0.55, `hsl(${old ? 48 : range(82, 100)} ${old ? 36 : 42}% ${light}%)`);
+      ink.addColorStop(1, `hsl(${range(54, 82)} 40% ${light + 11}%)`);
       g.fillStyle = ink;
       const half = width * range(0.6, 1.2);
       g.beginPath();
@@ -208,9 +208,9 @@ async function paint(CELLS, ATLAS, SURFACES, SIZE) {
       }
     }
   };
-  inside('cogonA', blades(270, { height: 0.97, lean: 0.26, dry: 0.1, width: 3.2 }));
-  inside('cogonB', blades(220, { height: 0.92, lean: 0.36, dry: 0.26, width: 3.6 }));
-  inside('plumes', blades(200, { height: 0.72, lean: 0.26, dry: 0.25, plumes: 13, width: 3.2 }));
+  inside('cogonA', blades(330, { height: 0.99, lean: 0.2, dry: 0.1, width: 3.2 }));
+  inside('cogonB', blades(290, { height: 0.95, lean: 0.27, dry: 0.26, width: 3.6 }));
+  inside('plumes', blades(260, { height: 0.72, lean: 0.26, dry: 0.25, plumes: 13, width: 3.2 }));
   inside('fernA', (w, h) => stamp(fronds[0], w / 2, h, h * 0.99, 0, 'saturate(1.15) brightness(1.55)', (w * 0.94) / ((fronds[0].width / fronds[0].height) * h)));
   inside('fernB', (w, h) => stamp(fronds[1], w / 2, h, h * 0.99, 0, 'saturate(1.15) brightness(1.65)', (w * 0.94) / ((fronds[1].width / fronds[1].height) * h)));
   inside('gabi', (w, h) => stamp(hearts[0], w / 2, h, h * 0.98, 0, 'hue-rotate(32deg) saturate(0.9) brightness(0.72)', 0.98));
@@ -271,17 +271,17 @@ async function paint(CELLS, ATLAS, SURFACES, SIZE) {
   // Coconut frond: a rib with long narrow leaflets, seen from above.
   inside('coconut', (w, h) => {
     for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < 118; i++) {
-        const f = i / 118;
+      for (let i = 0; i < 62; i++) {
+        const f = (i + pass * 0.5) / 62;
         const y = h * (0.94 - 0.9 * f);
         const reach = w * 0.485 * Math.min(1, Math.sin(Math.PI * (0.12 + f * 0.875)) ** 0.55);
         for (const side of [-1, 1]) {
           g.fillStyle = `hsl(${range(74, 92)} ${range(38, 50)}% ${(pass ? 27 : 17) + range(-4, 8)}%)`;
-          const tip = [w / 2 + side * reach * range(0.85, 1), y - h * 0.055 * (0.5 + f) + pass * 7];
+          const tip = [w / 2 + side * reach * range(0.85, 1), y - h * 0.075 * (0.4 + f) + pass * 5];
           g.beginPath();
           g.moveTo(w / 2, y);
-          g.quadraticCurveTo(w / 2 + side * reach * 0.5, y - h * 0.034 - 4, ...tip);
-          g.quadraticCurveTo(w / 2 + side * reach * 0.5, y - h * 0.034 + 5, w / 2, y + 5);
+          g.quadraticCurveTo(w / 2 + side * reach * 0.5, y - h * 0.036 - 3, ...tip);
+          g.quadraticCurveTo(w / 2 + side * reach * 0.5, y - h * 0.036 + 3.5, w / 2, y + 4);
           g.fill();
         }
       }

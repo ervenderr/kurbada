@@ -106,7 +106,7 @@ export function drawSigns(kmStart) {
     g.lineWidth = 9;
     g.strokeRect(12, 12, w - 24, w - 24);
     g.translate(w / 2, w / 2);
-    g.rotate(-Math.PI / 4);
+    g.rotate(Math.PI / 4);
     const flip = name === 'bendRight' ? 1 : -1;
     if (name.startsWith('bend')) arrow([[-28 * flip, 84], [-28 * flip, 0], [34 * flip, -48]]);
     if (name === 'winding') arrow([[20, 92], [20, 46], [-28, 14], [26, -26], [-6, -64]]);
