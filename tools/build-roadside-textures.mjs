@@ -119,6 +119,12 @@ async function paint(CELLS, ATLAS, SURFACES, SIZE) {
     g.stroke();
   };
 
+  // Calls `draw` unless a leaf would cross the cell's edge, which would show as a straight cut.
+  const whole = (w, h, x, y, long, a, rim, draw) => {
+    const end = [x + Math.sin(a) * long, y - Math.cos(a) * long];
+    if (Math.min(x, y, ...end) > rim && Math.max(x, end[0]) < w - rim && Math.max(y, end[1]) < h - rim) draw(long);
+  };
+
   // A leafy branch: twigs fan out from the bottom middle, dark leaves at the back and light ones in front.
   const branch = (leaves, { twigs, perTwig, size, tint, spread = 1.25, turn = 0.9 }) => (w, h) => {
     const all = [];
@@ -135,11 +141,35 @@ async function paint(CELLS, ATLAS, SURFACES, SIZE) {
       }
     }
     all.sort((p, q) => p[3] - q[3]);
-    for (const [x, y, a, z] of all) stamp(pick(leaves), x, y, w * size * range(0.75, 1.15), a, tint(0.55 + z * 0.6), range(0.7, 1.05));
+    for (const [x, y, a, z] of all) whole(w, h, x, y, w * size * range(0.75, 1.15), a, w * 0.04, (long) => stamp(pick(leaves), x, y, long, a, tint(0.55 + z * 0.6), range(0.7, 1.05)));
   };
-  inside('broad', branch(island, { twigs: 9, perTwig: 19, size: 0.135, tint: (b) => `hue-rotate(${range(4, 18)}deg) saturate(1.05) brightness(${b})` }));
-  inside('glossy', branch(long, { twigs: 8, perTwig: 15, size: 0.21, turn: 1.1, tint: (b) => `saturate(1.15) brightness(${b * 1.75})` }));
-  inside('feather', branch(feather, { twigs: 6, perTwig: 3, size: 0.52, turn: 0.5, tint: (b) => `saturate(1.2) hue-rotate(8deg) brightness(${b * 0.95})` }));
+  // A piece of tree crown about a metre across: small leaves along side twigs, filling a ragged oval.
+  const spray = (leaves, { twigs, perTwig, size, narrow = 1, droop = 0.25, tint }) => (w, h) => {
+    const all = [];
+    curve([[w / 2, h], [w * 0.48, h * 0.6], [w / 2, h * 0.2]], w * 0.009, '#4c4a2c');
+    for (let t = 0; t < twigs; t++) {
+      const f = (t + 0.5) / twigs;
+      const side = t % 2 ? 1 : -1;
+      const foot = [w / 2, h * (0.95 - 0.62 * f)];
+      const a = side * (1.75 - 1.6 * f) + range(-0.15, 0.15); // the lowest twigs hang, the top ones stand
+      const reach = 0.43 * range(0.8, 1.05);
+      const tip = [w / 2 + Math.sin(a) * reach * w, h * 0.52 - Math.cos(a) * reach * h];
+      const bend = [(foot[0] + tip[0]) / 2, (foot[1] + tip[1]) / 2 - h * 0.05];
+      curve([foot, bend, tip], w * 0.005, '#55522f');
+      const along = Math.atan2(tip[0] - foot[0], foot[1] - tip[1]);
+      for (let i = 0; i < perTwig; i++) {
+        const g = 0.12 + (0.88 * (i + rnd())) / perTwig;
+        const at = (k) => (1 - g) ** 2 * foot[k] + 2 * g * (1 - g) * bend[k] + g * g * tip[k];
+        const turn = along + (i % 2 ? 1 : -1) * range(0.15, 1.15);
+        all.push([at(0) + range(-1, 1) * w * 0.03, at(1) + range(-1, 1) * h * 0.03, turn + (Math.sign(turn) * Math.PI - turn) * droop * rnd(), rnd()]);
+      }
+    }
+    all.sort((p, q) => p[3] - q[3]);
+    for (const [x, y, a, z] of all) whole(w, h, x, y, w * size * range(0.75, 1.15), a, 12, (long) => stamp(pick(leaves), x, y, long, a, tint(0.68 + z * 0.4), narrow * range(0.75, 1.05)));
+  };
+  inside('broad', spray(island, { twigs: 15, perTwig: 26, size: 0.1, tint: (b) => `hue-rotate(${range(0, 16)}deg) saturate(${range(0.7, 0.92)}) brightness(${b * 1.05})` }));
+  inside('glossy', spray(long, { twigs: 13, perTwig: 17, size: 0.17, narrow: 0.62, droop: 0.5, tint: (b) => `hue-rotate(${range(-16, -4)}deg) saturate(${range(0.7, 0.95)}) brightness(${b * 1.6})` }));
+  inside('feather', spray(feather, { twigs: 11, perTwig: 6, size: 0.26, droop: 0.15, tint: (b) => `saturate(0.95) hue-rotate(4deg) brightness(${b * 1.05})` }));
   inside('cassava', branch(palmate, { twigs: 6, perTwig: 5, size: 0.34, turn: 0.9, tint: (b) => `saturate(1.05) brightness(${b * 1.5})` }));
   inside('weeds', branch(nettles, { twigs: 9, perTwig: 9, size: 0.17, spread: 1.05, tint: (b) => `saturate(1.05) brightness(${b * 0.85})` }));
   inside('bougainvillea', (w, h) => {
@@ -185,9 +215,10 @@ async function paint(CELLS, ATLAS, SURFACES, SIZE) {
       const old = rnd() < dry;
       const light = 17 + z * 24;
       const ink = g.createLinearGradient(0, h, 0, h - top);
-      ink.addColorStop(0, `hsl(${old ? 46 : 88} ${old ? 30 : 38}% ${light * 0.6}%)`);
-      ink.addColorStop(0.55, `hsl(${old ? 48 : range(82, 100)} ${old ? 36 : 42}% ${light}%)`);
-      ink.addColorStop(1, `hsl(${range(54, 82)} 40% ${light + 11}%)`);
+      const hue = old ? range(40, 50) : range(68, 94);
+      ink.addColorStop(0, `hsl(${hue} 26% ${light * 0.72}%)`);
+      ink.addColorStop(0.55, `hsl(${hue} ${range(24, 36)}% ${light}%)`);
+      ink.addColorStop(1, `hsl(${range(46, 76)} 30% ${light + 8}%)`);
       g.fillStyle = ink;
       const half = width * range(0.6, 1.2);
       g.beginPath();
@@ -212,9 +243,20 @@ async function paint(CELLS, ATLAS, SURFACES, SIZE) {
       }
     }
   };
-  inside('cogonA', blades(330, { height: 0.99, lean: 0.2, dry: 0.1, width: 3.2 }));
-  inside('cogonB', blades(290, { height: 0.95, lean: 0.27, dry: 0.26, width: 3.6 }));
-  inside('plumes', blades(260, { height: 0.72, lean: 0.26, dry: 0.25, plumes: 17, width: 3.2 }));
+  inside('cogonA', blades(330, { height: 0.99, lean: 0.2, dry: 0.2, width: 3.2 }));
+  inside('cogonB', blades(290, { height: 0.95, lean: 0.27, dry: 0.4, width: 3.6 }));
+  inside('plumes', blades(260, { height: 0.72, lean: 0.26, dry: 0.4, plumes: 17, width: 3.2 }));
+  // Short grass lying over the ground, seen from above, with a ragged edge.
+  inside('turf', (w, h) => {
+    for (let i = 0; i < 9000; i++) {
+      const [u, t] = [range(-1, 1), range(-1, 1)];
+      if (u ** 4 + t ** 4 > 0.75 + 0.2 * Math.sin(u * 9 + t * 5)) continue;
+      const [x, y] = [w / 2 + u * w * 0.45, h / 2 + t * h * 0.4];
+      const [long, turn] = [range(9, 24), rnd() * Math.PI * 2];
+      const z = i / 9000;
+      curve([[x, y], [x + Math.cos(turn) * long * 0.5, y + Math.sin(turn) * long * 0.5 + 2], [x + Math.cos(turn + 0.5) * long, y + Math.sin(turn + 0.5) * long]], range(1.2, 2.6), `hsl(${rnd() < 0.3 ? range(40, 50) : range(66, 92)} ${range(22, 34)}% ${17 + z * 18 + range(-3, 3)}%)`);
+    }
+  });
   inside('fernA', (w, h) => stamp(fronds[0], w / 2, h, h * 0.99, 0, 'saturate(1.15) brightness(1.55)', (w * 0.94) / ((fronds[0].width / fronds[0].height) * h)));
   inside('fernB', (w, h) => stamp(fronds[1], w / 2, h, h * 0.99, 0, 'saturate(1.15) brightness(1.65)', (w * 0.94) / ((fronds[1].width / fronds[1].height) * h)));
   inside('gabi', (w, h) => stamp(hearts[0], w / 2, h, h * 0.98, 0, 'hue-rotate(32deg) saturate(0.9) brightness(0.72)', 0.98));

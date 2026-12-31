@@ -24,8 +24,9 @@ function sheet() {
   };
 
   // A leaf card growing from `root` along `out`, `across` being its width direction. It bends down by `droop` metres at
-  // the tip and `fold` metres along its middle. `dome` is the centre light seems to fall around.
-  function leaf(cell, root, out, across, { length, width, droop = 0, fold = 0, steps = 1, dome = null, sway = [0, 0.1], shade = [0.7, 1], flip = false }) {
+  // the tip and `fold` metres along its middle. `dome` is the centre light seems to fall around, `face` how much of the
+  // card's own direction is left in that.
+  function leaf(cell, root, out, across, { length, width, droop = 0, fold = 0, steps = 1, dome = null, face: facing = 0.6, sway = [0, 0.1], shade = [0.7, 1], flip = false }) {
     const half = across.clone().normalize().multiplyScalar(width / 2);
     const along = out.clone().normalize();
     const face = half.clone().cross(along).normalize();
@@ -40,7 +41,7 @@ function sheet() {
         if (fold) p.y -= Math.abs(c) * fold * Math.sin(Math.PI * Math.min(1, 0.15 + f * 0.8));
         const n = face.clone();
         if (n.y < 0) n.negate();
-        if (dome) n.multiplyScalar(0.6).add(p.clone().sub(dome).normalize()).normalize();
+        if (dome) n.multiplyScalar(facing).add(p.clone().sub(dome).normalize()).normalize();
         else n.lerp(UP, 0.5).addScaledVector(half, (c * 0.5) / width).normalize();
         return vertex(p, n, at(cell, flip ? (1 - c) / 2 : (c + 1) / 2, f), sway[0] + (sway[1] - sway[0]) * f, shade[0] + (shade[1] - shade[0]) * f);
       });
@@ -175,6 +176,13 @@ function vines() {
   return s.done();
 }
 
+// Short grass that hides the bare soil between tufts.
+function turf() {
+  const s = sheet();
+  s.mat('turf', { width: 4, length: 2.6, rise: 0.24, shade: [0.72, 0.95] });
+  return s.done();
+}
+
 function banana(seed) {
   const rnd = random(seed);
   const s = sheet();
@@ -217,7 +225,8 @@ function coconut(seed) {
   return s.done();
 }
 
-// Broadleaf trees: a trunk, a few limbs, and branch cards gathered into clumps at the limb ends.
+// Broadleaf trees: a trunk, a few limbs, and small sprays of leaves gathered into clumps at the limb ends. Each clump has
+// a dark heart, so the sky shows between clumps and at their edges, not as pinholes through them.
 function tree({ seed, cell, bark, tall, trunk, spread, clumps, perClump, size, flat = 0.75, thick = 0.22, low = 0.45 }) {
   const rnd = random(seed);
   const s = sheet();
@@ -233,14 +242,19 @@ function tree({ seed, cell, bark, tall, trunk, spread, clumps, perClump, size, f
     const centre = v(bend.x + Math.cos(a) * r, height, bend.z + Math.sin(a) * r);
     const knee = fork.clone().lerp(centre, 0.5).add(v(0, -r * 0.12, 0));
     s.stem(bark, [fork, knee, centre], [thick * 0.5, thick * 0.3, thick * 0.12], 4, { sway: 0.08, shade: [0.5, 0.6] });
+    const dome = middle.clone().lerp(centre, 0.6);
+    for (let i = 0; i < 3; i++) {
+      const b = (i * Math.PI) / 3 + c;
+      s.leaf(cell, centre.clone().add(v(0, -size * 0.95, 0)), UP, around(b), { length: size * 1.8, width: size * 2, dome, face: 0.1, sway: [0.08, 0.1], shade: [0.3, 0.42 + 0.1 * f], flip: i === 1 });
+    }
     for (let i = 0; i < perClump; i++) {
       const b = i * 2.39996 + c;
-      const up = 1 - (1.55 * (i + 0.5)) / perClump;
-      const out = around(b, 0).multiplyScalar(Math.sqrt(1 - up * up)).setY(up * flat + 0.12);
-      const root = centre.clone().addScaledVector(out, size * 0.12);
-      const dome = middle.clone().lerp(centre, 0.55);
-      const inner = 0.42 + 0.2 * f;
-      s.leaf(cell, root, out, sideways(b).applyAxisAngle(out.clone().normalize(), rnd.range(-1, 1)), { length: size * rnd.range(0.7, 1.45), width: size * rnd.range(0.85, 1.3), dome, droop: size * 0.14, sway: [0.08, 0.17], shade: [inner, 0.72 + 0.34 * f + up * 0.1], flip: rnd.chance(0.5) });
+      const up = 1 - (1.6 * (i + 0.5)) / perClump;
+      const out = around(b, 0).multiplyScalar(Math.sqrt(1 - up * up)).setY(up * flat + 0.08);
+      const root = centre.clone().addScaledVector(out, size * rnd.range(0.25, 0.7));
+      const lie = out.clone().normalize().multiplyScalar(0.75).add(v(rnd.range(-1, 1), rnd.range(-0.7, 0.6), rnd.range(-1, 1)).multiplyScalar(0.7)).normalize();
+      const across = lie.clone().cross(v(rnd.range(-1, 1), rnd.range(-1, 1), rnd.range(-1, 1)));
+      s.leaf(cell, root, lie, across.lengthSq() > 0.01 ? across : sideways(b), { length: size * rnd.range(0.8, 1.25), width: size * rnd.range(0.85, 1.2), dome, face: 0.2, droop: size * 0.12, sway: [0.08, 0.17], shade: [0.52 + 0.14 * f + up * 0.08, 0.74 + 0.26 * f + up * 0.12], flip: rnd.chance(0.5) });
     }
   }
   return s.done();
@@ -282,11 +296,12 @@ export const PLANTS = {
   cassava: { ...BUSH, make: () => bush('cassava', { radius: 0.9, height: 1.8, cards: 14, size: 1.2, base: 0.3, seed: 9 }), radius: 1, foot: 1.8, shadow: true },
   bougainvillea: { ...BUSH, most: 60, make: () => bush('bougainvillea', { radius: 1.2, height: 1.9, cards: 22, size: 1.2, seed: 6 }), radius: 1.2, foot: 1.8, shadow: true },
   vines: { reach: 130, most: 900, far: 0, make: vines, radius: 1.6, foot: 2.4 },
+  turf: { reach: 130, most: 1500, far: 0, make: turf, radius: 0.3, foot: 2.4 },
   banana: { ...TREE, make: () => banana(4), radius: 1.6, foot: 1.2, shadow: true },
   coconut: { ...TREE, most: 100, make: () => coconut(8), radius: 1, foot: 0.3, shadow: true },
   bamboo: { ...TREE, most: 100, make: () => bamboo(2), radius: 2, foot: 1, shadow: true },
-  mango: { ...TREE, make: () => tree({ seed: 11, cell: 'glossy', bark: 'barkDark', tall: 8.5, trunk: 0.3, spread: 3.5, clumps: 13, perClump: 18, size: 1.2, thick: 0.24, low: 0.36 }), radius: 2.4, foot: 0.4, shadow: true },
-  narra: { ...TREE, make: () => tree({ seed: 23, cell: 'broad', bark: 'barkDark', tall: 11, trunk: 0.42, spread: 3.7, clumps: 14, perClump: 18, size: 1.32, thick: 0.22, low: 0.45 }), radius: 2.4, foot: 0.4, shadow: true },
-  ipil: { ...TREE, make: () => tree({ seed: 31, cell: 'feather', bark: 'barkPale', tall: 8, trunk: 0.38, spread: 3.3, clumps: 13, perClump: 16, size: 1.4, thick: 0.13, flat: 0.55, low: 0.5 }), radius: 1.6, foot: 0.3, shadow: true },
-  lauan: { ...TREE, most: 100, make: () => tree({ seed: 47, cell: 'broad', bark: 'barkPale', tall: 17, trunk: 0.62, spread: 4.2, clumps: 13, perClump: 17, size: 1.65, thick: 0.3, low: 0.64 }), radius: 2, foot: 0.5, shadow: true },
+  mango: { ...TREE, make: () => tree({ seed: 11, cell: 'glossy', bark: 'barkDark', tall: 8.5, trunk: 0.3, spread: 3.5, clumps: 20, perClump: 24, size: 0.95, thick: 0.24, low: 0.36 }), radius: 2.4, foot: 0.4, shadow: true },
+  narra: { ...TREE, make: () => tree({ seed: 23, cell: 'broad', bark: 'barkDark', tall: 11, trunk: 0.42, spread: 3.7, clumps: 21, perClump: 24, size: 1, thick: 0.22, low: 0.45 }), radius: 2.4, foot: 0.4, shadow: true },
+  ipil: { ...TREE, make: () => tree({ seed: 31, cell: 'feather', bark: 'barkPale', tall: 8, trunk: 0.38, spread: 3.3, clumps: 18, perClump: 20, size: 1.1, thick: 0.13, flat: 0.55, low: 0.5 }), radius: 1.6, foot: 0.3, shadow: true },
+  lauan: { ...TREE, most: 100, make: () => tree({ seed: 47, cell: 'broad', bark: 'barkPale', tall: 17, trunk: 0.62, spread: 4.2, clumps: 21, perClump: 24, size: 1.2, thick: 0.3, low: 0.64 }), radius: 2, foot: 0.5, shadow: true },
 };

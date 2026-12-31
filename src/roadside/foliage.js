@@ -47,19 +47,19 @@ const LEAF = `
 vec2 texels = vMapUv * vec2(textureSize(map, 0));
 vec2 across = dFdx(texels), down = dFdy(texels);
 diffuseColor.a *= 1.0 + 0.3 * max(0.0, 0.5 * log2(max(dot(across, across), dot(down, down))));
-diffuseColor.rgb *= vPlant.y * mix(vec3(0.78, 0.84, 0.74), vec3(1.2, 1.1, 0.8), vPlant.x);
+diffuseColor.rgb *= vPlant.y * mix(vec3(0.8, 0.86, 0.8), vec3(1.16, 1.05, 0.84), vPlant.x);
 if (vPlant.z < 1.0 && FADE_TEST) discard;`;
 const NOISE = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))';
 // Light under leaves is leaf-coloured, not sky-coloured, and a crown has no sheen of its own.
 const DULL = 'material.specularColor = material.specularColorBlended = vec3(0.0); material.specularF90 = 0.0;';
-const UNDER = 'reflectedLight.indirectDiffuse *= vec3(1.08, 1.0, 0.66);';
+const UNDER = 'reflectedLight.indirectDiffuse *= vec3(1.05, 1.0, 0.78);';
 // Sun shining through leaves lights the side turned away from it. Part of it ignores the shadow map: a crown shades
 // itself completely there, while real leaves pass light on to each other. Bark and straw, which are not green, let none through.
 const THROUGH = `
 float leafy = smoothstep(0.02, 0.2, 1.0 - diffuseColor.r / max(diffuseColor.g, 0.001));
 float behind = 0.5 - 0.5 * dot(normal, directLight.direction);
 vec3 passed = directLight.color * ${LEAF_LIGHT.sun.toFixed(2)} * behind + directionalLights[0].color * ${LEAF_LIGHT.scattered.toFixed(2)} * (0.4 + 0.6 * behind);
-reflectedLight.directDiffuse += leafy * passed * BRDF_Lambert(diffuseColor.rgb * vec3(1.0, 1.05, 0.6));`;
+reflectedLight.directDiffuse += leafy * passed * BRDF_Lambert(diffuseColor.rgb * vec3(1.0, 1.03, 0.68));`;
 const leafLight = (source) => patch(patch(source, 'lights_physical_fragment', DULL), 'lights_fragment_end', UNDER + THROUGH);
 // Leaves are lit the same from both sides.
 const NORMAL = 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;';
@@ -123,13 +123,13 @@ function farMaterial(map) {
   return material;
 }
 
-// Photographs every plant from the side into one sheet and returns where each picture is and how big the plant was.
+// Photographs every plant from the side, lit softly from above, into one sheet and returns where each picture is and how big the plant was.
 function takePictures(renderer, geometries, textures) {
   const target = new THREE.WebGLRenderTarget(SHEET.width, SHEET.height, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 });
   const material = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: { map: { value: textures.map }, alphaMap: { value: textures.alphaMap } },
-    vertexShader: 'attribute vec2 aux; varying vec2 vUv; varying float vShade; void main() { vUv = uv; vShade = aux.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    vertexShader: 'attribute vec2 aux; varying vec2 vUv; varying float vShade; void main() { vUv = uv; vShade = aux.y * (0.82 + 0.26 * normal.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform sampler2D map, alphaMap; varying vec2 vUv; varying float vShade; void main() { if (texture2D(alphaMap, vUv).g < 0.4) discard; gl_FragColor = vec4(texture2D(map, vUv).rgb * vShade, 1.0); }',
   });
   const scene = new THREE.Scene();

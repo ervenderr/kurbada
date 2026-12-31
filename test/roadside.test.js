@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { create as createBike } from '../src/bike/index.js';
 import { CHUNK } from '../src/config.js';
 import { raise } from '../src/roadside/buildings.js';
 import { BARRIER, CLEAR, POLE } from '../src/roadside/config.js';
 import { barrier, pole } from '../src/roadside/furniture.js';
-import { construct, create } from '../src/roadside/index.js';
+import { construct, create, viewer } from '../src/roadside/index.js';
+import { leadIn } from '../src/roadside/lead.js';
 import { createMesher } from '../src/roadside/mesher.js';
 import { createPlan, sightSetback } from '../src/roadside/plan.js';
 import { PLANTS } from '../src/roadside/plants.js';
@@ -74,6 +76,46 @@ test('no plant stands on any part of the road or its shoulder, and all stand on 
       assert.ok(Math.abs(o.y - route.groundHeight(o.x, o.z)) < 0.2);
     }
   }
+});
+
+test('plants are drawn around the bike before its first update, as behind the menu', async () => {
+  const ctx = headless();
+  await create(ctx);
+  createBike(ctx);
+  const eye = viewer(ctx);
+  assert.ok(distance(eye.x, eye.z) < 5, `${eye.x}, ${eye.z}`);
+});
+
+test('the road drawn before the start and past the finish is planted too, clear of its lanes', () => {
+  const outside = leadIn(route);
+  const { X, Z, first, end, count: rows } = route.line;
+  const ends = [chunk(0), chunk(count - 1)].map((c) => outside.pieces(c));
+  assert.deepEqual(outside.pieces(chunk(5)), []);
+  for (const [k, [from, to]] of [[0, first], [end, rows - 1]].entries()) {
+    const middle = Math.round((from + to) / 2);
+    const list = ends[k].flatMap((piece) => run(scatter(outside.route, plan, piece)).list);
+    for (let i = from; i < to; i += 10) assert.ok(list.filter((o) => Math.hypot(o.x - X[i], o.z - Z[i]) < 25).length > 60, `bare at row ${i}`);
+    for (const o of list) {
+      const away = Math.abs(route.line.nearestFrom(middle, o.x, o.z, 260).offset);
+      assert.ok(away > CLEAR + spread[o.name] * o.scale - 0.02, `${o.name} ${away.toFixed(2)} m from the line`);
+    }
+  }
+});
+
+test('the folds of a rail throw no shadow on each other', () => {
+  const solid = createMesher();
+  const rail = plan.barriers.find((b) => b.kind !== 'concrete');
+  const from = Math.ceil(rail.from / 4) * 4 + 0.5;
+  run(barrier(solid, route, { ...rail, from, to: from + 3, first: false, last: false })); // between two posts
+  const { index, attributes: { position }, userData } = run(solid.done());
+  assert.equal(index.count, solid.triangles * 3);
+  const face = (from, to) => {
+    let near = Infinity;
+    for (let i = from; i < to; i++) near = Math.min(near, distance(position.getX(index.getX(i)), position.getZ(index.getX(i))));
+    return near;
+  };
+  assert.ok(face(userData.casting, index.count) < BARRIER.offset - 0.07);
+  assert.ok(face(0, userData.casting) > BARRIER.offset);
 });
 
 test('every corner of every building is clear of the road', () => {

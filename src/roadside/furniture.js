@@ -5,6 +5,7 @@ import { PICTURE } from './signs.js';
 const ZINC = { tint: 0xa6a59c, rough: 0.7, metal: 0.2 };
 // The W of the beam, seen from its end: [out from the post towards the road, height].
 const BEAM = [[0.02, 0.44], [0.085, 0.49], [0.085, 0.545], [0.02, 0.6], [0.085, 0.655], [0.085, 0.71], [0.02, 0.76]];
+const BACK = [[-0.03, 0.44], [-0.03, 0.7]];
 const WALL = [[0.28, -0.4], [0.28, 0.08], [0.13, 0.3], [0.09, 0.8], [-0.09, 0.8], [-0.13, 0.3], [-0.28, 0.08], [-0.28, -0.4]];
 const YELLOW = 0xe0a818;
 const BLACK = 0x1a1a1a;
@@ -61,8 +62,11 @@ export function* barrier(m, route, piece) {
     }
     return;
   }
-  sweep(m, route, piece, BEAM, ZINC);
-  sweep(m, route, piece, [...BEAM].reverse(), { ...ZINC, shade: 0.7 });
+  // The folds are finer than the shadow map can show and would throw square steps on each other, so a flat strip behind
+  // them throws the beam's shadow. It is also the back of the beam.
+  sweep(m, route, piece, BEAM, { ...ZINC, casts: false });
+  sweep(m, route, piece, BACK, ZINC);
+  sweep(m, route, piece, [...BACK].reverse(), { ...ZINC, shade: 0.7 });
   yield;
   for (let s = Math.ceil(from / 4) * 4; s < to; s += 4) {
     stand(s, BARRIER.offset);
