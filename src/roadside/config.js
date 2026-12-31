@@ -22,6 +22,7 @@ export const GRASS = { reach: 46, most: 5000 };
 export const BUSH = { reach: 62, most: 420 };
 export const TREE = { reach: 78, most: 180 };
 export const SHADE = 56; // metres within which plants throw shadows
+export const LEAF_LIGHT = { sun: 0.5, scattered: 0.3 }; // shares of the sun that pass through leaves: straight, and leaf to leaf even in shadow
 export const FADE = 10; // metres over which one version dissolves into the other
 export const REFILL = 7; // metres ridden between refills of the near plants
 export const SLOT = 25; // metres of road per bundle of plants
