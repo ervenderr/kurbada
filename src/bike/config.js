@@ -89,6 +89,8 @@ export const SUSPENSION = {
   heave: { rate: 20, damping: 0.4 }, // rate in radians per second
   pitch: { rate: 13, damping: 0.6 },
   shake: 0.6, // radians of lean per metre of roughness
+  steepest: 1, // metres up or down per metre ridden, where the ground has a step
+  settle: 2, // m/s it sinks or rises on top of that
 };
 
 export const FALL = {

@@ -26,6 +26,7 @@ export function create(ctx) {
   let down = 0; // seconds since the fall
   let side = 1; // the side it fell on
   let slideYaw = 0;
+  let floor = 0; // the height under the wheels, without the jump at the edge of a drain
 
   const bike = {
     kind: ctx.settings.bike, spec: BIKES[ctx.settings.bike],
@@ -50,6 +51,7 @@ export function create(ctx) {
       bike.position.z = p.z;
       lean.x = lean.v = heave.x = heave.v = pitch.v = hand = loss = down = 0;
       pitch.x = bike.pitch;
+      floor = p.y;
       drivetrain.reset(bike.spec.engine);
       showEngine();
       remember();
@@ -199,7 +201,8 @@ export function create(ctx) {
     settle(heave, (front + rear) / 2, SUSPENSION.heave.rate, SUSPENSION.heave.damping, dt);
     const slope = Math.atan(climb());
     settle(pitch, slope + (front - rear) / spec.wheelbase + accel * spec.dive, SUSPENSION.pitch.rate, SUSPENSION.pitch.damping, dt);
-    bike.position.y = groundY() + heave.x;
+    floor = toward(floor, groundY(), (bike.speed * SUSPENSION.steepest + SUSPENSION.settle) * dt);
+    bike.position.y = floor + heave.x;
     bike.pitch = pitch.x;
     const walking = bike.footDown ? 0 : 1 - smooth(1, RIDE.walk[1], bike.speed);
     const sway = RIDE.sway * walking * (Math.sin(clock * 2.3) + 0.5 * Math.sin(clock * 3.9));

@@ -113,6 +113,28 @@ test('a post beyond the shoulder stops a slow bike and throws a fast one', () =>
   assert.ok(past.bike.s > 524, 'room beside it is room');
 });
 
+test('crossing the drain takes the bike down and up again, not from one height to another in a frame', () => {
+  const real = realRoute();
+  for (const speed of [4, 9, 14, 20]) {
+    for (const state of ['riding', 'fallen']) {
+      const { bike, step } = mount('underbone', real);
+      bike.reset(2690, -4.9);
+      Object.assign(bike, { speed, state, yaw: bike.yaw + 0.7 });
+      let deepest = 0;
+      for (let i = 0; i < 90 && Math.abs(bike.offset) < 7.5; i++) {
+        const { y } = bike.position;
+        const going = bike.speed;
+        step({ throttle: 0, brake: 0, steer: 0 });
+        const change = Math.abs(bike.position.y - y);
+        deepest = Math.max(deepest, change);
+        assert.ok(change < going / 60 + 0.05, `${state} at ${speed} m/s: ${change.toFixed(2)} m in one frame, offset ${bike.offset.toFixed(2)}`);
+      }
+      assert.ok(Math.abs(bike.offset) > 5.2, 'reached the drain');
+      assert.ok(deepest > 0.02, 'and went into it');
+    }
+  }
+});
+
 test('standing up waits for vehicles that are arriving, and the reset key works at once', () => {
   const { ctx, bike, falls, run, step } = riding(12);
   ctx.traffic = { list: [car(bike.s + 20, 1.75), car(bike.s - 40, 1.75, { id: 2, speed: 14 })] };
