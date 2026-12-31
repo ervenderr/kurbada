@@ -1,0 +1,9 @@
+* { box-sizing: border-box; margin: 0; }
+body { overflow: hidden; background: #10140f; color: #fff; font: 16px/1.4 system-ui, sans-serif; }
+#app canvas { display: block; }
+.hud { position: fixed; pointer-events: none; }
+#speed { left: 24px; bottom: 24px; font-size: 24px; }
+#perf { right: 12px; top: 8px; font-size: 12px; opacity: 0.6; }
+#credit { right: 12px; bottom: 8px; font-size: 12px; opacity: 0.8; }
+#menu { position: fixed; inset: 0; display: grid; place-items: center; }
+#menu[hidden] { display: none; }

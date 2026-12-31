@@ -1,0 +1,10 @@
+=== 1-start-road
+await go(300); return g.bike.s;
+=== 2-tight-bend
+await go(2600); await ride(45, 6); return [g.bike.s, g.bike.lean, g.bike.speed];
+=== 3-ridge-view
+await ride(0); await go(5200); return g.bike.position.y;
+=== 4-roadside-houses
+await go(7000); return g.bike.s;
+=== 5-riding-in-traffic
+await go(8200); await ride(60, 7); return [g.bike.s, g.bike.speed, g.traffic.list.length];
