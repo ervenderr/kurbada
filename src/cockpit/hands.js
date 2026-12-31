@@ -147,13 +147,12 @@ export function addRider(b, rig, seat, elbow) {
   b.add('trim', skin((x, y, z) => folds(legs(x, y, z), x, y, z, 0.7), box, cell * 1.25), tint(LOOK.cloth, 0x1d2530));
   b.add('trim', skin(shoes, [[-0.32, 0.12, -0.25], [0.32, 0.5, 0.6]], cell), LOOK.leather);
 
-  // Jacket: a coloured yoke over the shoulders, a reflective chevron, a ribbed panel down the spine and a dark hem.
+  // Jacket: a coloured yoke cut from collar to armpit, a reflective chevron and a dark hem.
   const top = seat - 0.275;
   const back = (z) => z + 0.17; // only what is behind the arms' line, out of the rider's own view
   const yoke = (x, y) => top - 0.03 - 0.28 * Math.abs(x) - y; // lower edge, negative above it
-  sewn(b, torso, (x, y, z) => Math.max(yoke(x, y), Math.abs(x) - 0.165, back(z)), [[-0.2, top - 0.12, -0.34], [0.2, top + 0.16, -0.13]], 0.005, tint(LOOK.cloth, rig.glove));
+  sewn(b, torso, (x, y, z) => Math.max(yoke(x, y), Math.abs(x) - 0.085 - 0.6 * Math.max(top + 0.07 - y, 0), back(z)), [[-0.2, top - 0.12, -0.34], [0.2, top + 0.16, -0.13]], 0.005, tint(LOOK.cloth, rig.glove));
   sewn(b, torso, (x, y, z) => Math.max(Math.abs(yoke(x, y) - 0.032) - 0.009, Math.abs(x) - 0.15, back(z)), [[-0.19, top - 0.17, -0.34], [0.19, top + 0.02, -0.13]], 0.004, REFLECTIVE, 0);
-  sewn(b, torso, (x, y, z) => Math.max(Math.abs(x) - 0.034, y - top + 0.095, waist + 0.045 - y, back(z)) - 0.0015 * Math.sin(y * 190), [[-0.06, waist, -0.36], [0.06, top - 0.06, -0.13]], 0.007, LOOK.leather);
   sewn(b, torso, (x, y, z) => Math.max(Math.abs(y - waist + 0.012) - 0.02, back(z)), [[-0.24, waist - 0.06, -0.38], [0.24, waist + 0.04, -0.13]], 0.006, LOOK.leather, 0);
   for (const s of [-1, 1]) {
     // Guard on the shoulder's point and a side seam from the armpit to the hem.
@@ -179,7 +178,7 @@ export function addHead(b, rig, seat) {
   const solid = (x, y, z) => Math.max(shell(x, y, z), -opening(x, y, z) + 0.008);
   const graphic = tint(LOOK.gloss, rig.graphic);
   sewn(b, solid, (x, y, z) => Math.max(Math.abs(Math.abs(x) - 0.034) - 0.011, hy - 0.03 - y), around, 0.0018, graphic, 0); // twin stripes over the top
-  sewn(b, solid, (x, y, z) => Math.max(Math.abs(y - hy + 0.045 - 0.5 * (z - hz)) - 0.016 - 0.12 * (z - hz), 0.05 - Math.abs(x), z - hz - 0.1), around, 0.0018, graphic, 0); // slash along each side
+  sewn(b, solid, (x, y, z) => Math.max(Math.abs(y - hy + 0.045 - 0.5 * (z - hz)) - 0.016 - 0.12 * (z - hz), 0.05 - Math.abs(x), z - hz - 0.1, hz - 0.07 - z), around, 0.0018, graphic, 0); // slash along each side
   sewn(b, solid, (x, y, z) => Math.max(Math.abs(x) - 0.018, Math.abs(y - hy - 0.03) - 0.012, z - hz), around, 0.004, LOOK.gap, 0); // rear vent
   sewn(b, solid, (x, y) => y - hy + 0.128, around, 0.004, LOOK.rubber, 0);
 }

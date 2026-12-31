@@ -4,7 +4,7 @@ import { RENDER } from '../config.js';
 import { createScreen, readout } from './gauges.js';
 import { createHelmet, damp } from './helmet.js';
 import { buildCockpit } from './model.js';
-import { wrist } from './hands.js';
+import { SLEEVE, wrist } from './hands.js';
 import { screenMaterial } from './materials.js';
 import { createMirrors, createSelfShadow } from './passes.js';
 
@@ -120,6 +120,7 @@ function createView(ctx) {
       side.arm.position.copy(model.group.worldToLocal(side.hand.localToWorld(at)));
       at.copy(side.elbow);
       side.arm.quaternion.setFromRotationMatrix(aim.lookAt(side.arm.position, at, Y));
+      side.arm.scale.z = side.arm.position.distanceTo(at) / SLEEVE; // the bar turns a wrist away from its elbow
       side.arm.updateMatrixWorld();
     }
   }

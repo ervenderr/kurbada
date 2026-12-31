@@ -34,9 +34,9 @@ export const SELF_SHADOW = { size: 1024, half: 0.85, softness: 1.3 };
 export const SKIN = { hand: 0.0046, body: 0.0155, panel: 0.0095, cheapHand: 0.0095, cheapBody: 0.045 }; // metres between points of the rider's surface
 export const FUEL = { full: 0.82, range: 260000 }; // share of a tank at the start, metres per tank
 
-// graphic: colour of the stripes on the rider's helmet.
 // Where each bike's parts sit, from the real bikes' wheelbase, tyre sizes, width and height. axle: height is the wheel
 // radius, the mean of the two tyres. grip: middle of the left grip. Idle and redline are estimates; max is the end of the scale.
+// graphic: colour of the stripes on the rider's helmet.
 export const RIGS = {
   scooter: { // Honda Click125
     grip: { x: 0.262, y: 0.99, z: 0.4, sweep: 0.3, drop: 0.07 },
