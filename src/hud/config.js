@@ -24,7 +24,7 @@ export const BENDS = {
 };
 
 export const TRIP = {
-  finishGap: 40, // the ride ends this far before the end of the route, see src/main.js
+  finishGap: ROUTE.finishGap, // the ride ends this far before the end of the route, see src/main.js
   jump: 30, // further than this in one step is being put back on the road after a fall, not riding
 };
 
