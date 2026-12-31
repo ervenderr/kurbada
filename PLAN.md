@@ -7,7 +7,7 @@ Status: **approved 2026-12-31**. Skeleton built. Shared rules for all builders a
 
 A browser game: ride a motorcycle in first person along 10 km of the real Marilaque road, at real distance and real time, with a choice of three bikes, live traffic and a GPS.
 
-**Not in this version:** the rest of the Philippine Loop, ferries, side roads you can turn into, weather, night, multiplayer, mobile, saving, sound recordings of real bikes, real brand names.
+**Not in this version:** the rest of the Philippine Loop, ferries, side roads you can turn into, weather, night, multiplayer, mobile, saving, sound recordings of real bikes, makers' logos.
 
 ## The road
 
@@ -99,7 +99,7 @@ Checkers never fix. Builders never grade their own work.
 | Photo-real look is limited by code-built bikes and plants | Free scanned plants and surfaces (Poly Haven, CC0); the cockpit gets the most detail because it is always on screen |
 | Dense plants are the likeliest cause of lag | Instancing and far versions from the start; benchmark after every merge |
 | Lean feels wrong even when the maths passes | You try it in step 5; tuning values sit in one file |
-| Licences | Visible "© OpenStreetMap contributors" and Copernicus credit; invented brands only |
+| Licences | Visible "© OpenStreetMap contributors" and Copernicus credit; the three bikes' real names as plain text, no logos; every other brand invented |
 
 ## What approving this allows
 

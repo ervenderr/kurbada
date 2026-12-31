@@ -9,9 +9,9 @@ export const RIDER_ENGINES = {
   // Honda Click125: 52.4 x 57.9 mm, two valves, long soft silencer, belt drive
   scooter: { blow: 0.0011, pipe: 0.95, muffle: 1300, body: [[125, 1.3, 0.55], [310, 1.6, 0.8], [760, 1.8, 0.6]], intake: [380, 0.5], thin: 90, bite: 0.16, drive: 0.9, scream: 0.3, bark: 0.2, rattle: 0.12, whine: [11, 0.02], whirr: [62, 0.014], pops: 0, level: 0.38, idle: 1700, redline: 9500, gears: [34] },
   // Suzuki Raider R150 Fi: 62.0 x 48.8 mm, twin cam, four valves, slim long silencer
-  underbone: { blow: 0.0005, pipe: 1.05, muffle: 3600, body: [[150, 1.3, 0.4], [430, 1.6, 0.9], [1150, 1.8, 1.1], [2500, 1.8, 0.8]], intake: [1300, 2.6], thin: 170, bite: 0.2, drive: 1.3, scream: 2.4, bark: 0.5, rattle: 0.13, whine: [17, 0.012], whirr: [0, 0], pops: 0.02, level: 0.3, idle: 1500, redline: 11500, gears: [13, 18.5, 24, 29.5, 34.5, 40] },
+  underbone: { blow: 0.0005, pipe: 1.05, muffle: 3600, body: [[150, 1.3, 0.4], [430, 1.6, 0.9], [1150, 1.8, 1.1], [2500, 1.8, 0.8]], intake: [1300, 2.6], thin: 170, bite: 0.2, drive: 1.3, scream: 2.4, bark: 0.5, rattle: 0.13, whine: [17, 0.012], whirr: [0, 0], pops: 0.02, level: 0.3, idle: 1500, redline: 11500, gears: [12, 19, 25.5, 31.5, 36.5, 42] },
   // Kawasaki Dominar 400: 373 cc, four valves, short wide silencer. Bore and stroke are an estimate: 89 x 60 mm
-  big: { blow: 0.0008, pipe: 1.3, muffle: 2000, body: [[88, 1.2, 0.7], [175, 1.4, 1.2], [400, 1.4, 0.6], [1000, 1.4, 1.8]], intake: [300, 0.9], thin: 95, bite: 0.45, drive: 0.9, scream: 0.5, bark: 1.6, rattle: 0.09, whine: [23, 0.012], whirr: [0, 0], pops: 0.05, level: 0.56, idle: 1500, redline: 9500, gears: [16, 23, 30, 36.5, 43, 49] },
+  big: { blow: 0.0008, pipe: 1.3, muffle: 2000, body: [[88, 1.2, 0.7], [175, 1.4, 1.2], [400, 1.4, 0.6], [1000, 1.4, 1.8]], intake: [300, 0.9], thin: 95, bite: 0.45, drive: 0.9, scream: 0.5, bark: 1.6, rattle: 0.09, whine: [23, 0.012], whirr: [0, 0], pops: 0.05, level: 0.56, idle: 1500, redline: 9500, gears: [18.5, 26, 32.5, 38, 42.5, 46.5] },
 };
 
 // Other people's engines. gears: road speed in m/s at which each gear reaches the redline.

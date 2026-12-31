@@ -59,7 +59,7 @@ export const RIGS = {
   big: { // Kawasaki Dominar 400
     grip: { x: 0.334, y: 1.05, z: 0.45, sweep: 0.3, drop: 0.05 },
     steer: { y: 1.02, z: 0.63, rake: 0.43 },
-    wheels: { radius: 0.3, front: 0.993, rear: -0.46, frontWidth: 0.11, rearWidth: 0.15, rim: 0.217, style: 'mag' },
+    wheels: { radius: 0.3, front: 0.993, rear: -0.46, frontWidth: 0.11, rearWidth: 0.15, rim: 0.217, style: 'mag5' },
     lever: { left: 0xaab0b4, right: 0xaab0b4 },
     mirror: { at: [0.405, 1.225, 0.55], size: [0.066, 0.042], shape: 3.2, skew: 0.24 },
     hip: [0.12, 0.9, -0.22], knee: [0.24, 0.72, 0.2], foot: [0.21, 0.36, -0.1], toe: [0.22, 0.33, 0.08],

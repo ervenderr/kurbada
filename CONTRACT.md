@@ -1,6 +1,6 @@
 # Shared contract
 
-Read PLAN.md first (goal, 11 checks). This file is what the modules may rely on. Only the lead edits it, `src/main.js`, `src/modules.js`, `src/config.js`, `src/bench.js`, `src/core/{loop,streamer,events,autopilot}.js`, `tools/{bench,chrome,shot}.mjs`, `tools/viewpoints.txt`, `package.json` and `test/world.js`.
+Read PLAN.md first (goal, 12 checks). This file is what the modules may rely on. Only the lead edits it, `src/main.js`, `src/modules.js`, `src/config.js`, `src/bench.js`, `src/core/{loop,streamer,events,autopilot}.js`, `tools/{bench,chrome,shot}.mjs`, `tools/viewpoints.txt`, `package.json` and `test/world.js`.
 
 ## Units and signs
 Metres, seconds, radians. Y up, +X east, -Z north. Yaw 0 faces +Z; forward is `(sin yaw, cos yaw)`. Right is `(-cos yaw, 0, sin yaw)`.
@@ -24,7 +24,7 @@ Your own numbers go in your own `config.js`. Logic must run in Node: `ctx.headle
 - `bike.footDown`, `bike.surface` (`asphalt`, `shoulder`, `ground`), `bike.slip` 0..1. Lean reaches about 1.3 while fallen.
 - `traffic.clear(s, radius)` empties a stretch.
 - `traffic.list`: `[{ id, kind, s, offset, dir (1 with you, -1 oncoming), speed, position, yaw, half: { x, z } }]`.
-- Bike kinds are `scooter`, `underbone`, `big` (400cc+). Specs in `src/bike/config.js`: `name, cc, mass, topSpeed, to60, brake, maxLean, seat` stay available to everyone.
+- Bike kinds are `scooter`, `underbone`, `big` (400cc+). Specs in `src/bike/config.js`: `name, cc, mass, topSpeed, to60, brake, maxLean, seat, seatHeight` stay available to everyone. `seat` is the height of the rider's eyes, `seatHeight` that of the seat itself. `RIDER_ENGINES` in `src/audio/config.js` and `RIGS` in `src/cockpit/config.js` repeat idle and redline: keep the three in step.
 
 ## Events
 `ready {}`, `state { state }`, `bike { kind }`, `fall { reason, speed }` (`grip`, `barrier`, `vehicle`, `offroad`), `finish {}`, `horn { position }` (from the player or traffic), `pass { id, gap }` (you passed a vehicle closely).
@@ -34,7 +34,7 @@ Your own numbers go in your own `config.js`. Logic must run in Node: `ctx.headle
 - Frame budget: 60 fps at 1080p on an M5. Shares, at the busiest spot: road 150 draw calls and 500k triangles, roadside 120 and 900k, traffic 80 and 300k, cockpit 40 and 150k plus mirrors. CPU per frame for each module 1 ms or less.
 - Share materials. Use InstancedMesh or merged geometry. No allocation per frame in hot loops.
 - Free assets only from Poly Haven (CC0), reduced before they go in: 1k textures or smaller as webp, plants under 3k triangles near and 300 far. Put them in `public/assets/<module>/`, 12 MB at most per module, and list them in `public/assets/CREDITS-<module>.md`. New npm packages: none, unless the lead agrees. A one-off build tool may use `npx`.
-- No real brands, logos or plate numbers. Signs and shop names are invented.
+- The three player bikes use their real names as plain text. No logos, maker artwork or plate numbers. Signs and shop names are invented.
 - Never loosen a test or a pass mark.
 
 ## Commands
