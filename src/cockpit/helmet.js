@@ -12,7 +12,7 @@ const Y = new THREE.Vector3(0, 1, 0);
 
 export function createHelmet({ route, settings, baseFov }) {
   const pose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), fov: baseFov };
-  const state = { turnA: 0, turn: 0, lean: 0, pitch: 0, accel: 0, sway: 0, nod: 0, fov: baseFov, fallA: 0, fall: 0, side: 1, yaw: 0, spin: 0, chaseYaw: 0, chaseLean: 0, chaseY: 0, lookYaw: 0, lookPitch: 0, idle: 9, clock: 0, rough: 0 };
+  const state = { turnA: 0, turn: 0, lean: 0, pitch: 0, accel: 0, sway: 0, nod: 0, fov: baseFov, fallA: 0, fallB: 0, fall: 0, side: 1, yaw: 0, spin: 0, chaseYaw: 0, chaseLean: 0, chaseY: 0, lookYaw: 0, lookPitch: 0, idle: 9, clock: 0, rough: 0 };
   const last = new THREE.Vector3(NaN, 0, 0);
   const from = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() }; // where a glide starts
   let lastYaw = 0;
@@ -57,6 +57,19 @@ export function createHelmet({ route, settings, baseFov }) {
     state.lookPitch = clamp(state.lookPitch, -down, up);
   }
 
+  // Turns with the bike without lagging behind it in a steady turn, but softens the kick when its turn rate jumps:
+  // a flick from side to side, or a tyre sliding from asphalt onto gravel.
+  function heading(dt, yaw) {
+    if (!dt) return;
+    const rate = wrap(yaw - lastYaw) / dt;
+    const off = wrap(state.yaw - lastYaw);
+    const push = state.spin - rate + CAMERA.yawRate * off;
+    const fade = Math.exp(-CAMERA.yawRate * dt);
+    const left = (off + push * dt) * fade;
+    state.yaw = yaw + left;
+    state.spin = rate + push * fade - CAMERA.yawRate * left;
+  }
+
   function follow(dt, bike, snap) {
     const { view } = bike;
     const to = (key, value, rate) => { state[key] = snap ? value : damp(state[key], value, rate, dt); };
@@ -64,7 +77,7 @@ export function createHelmet({ route, settings, baseFov }) {
     if (!riding && !fallen) state.side = Math.sign(view.lean) || 1; // state.yaw stays at the last riding value
     fallen = !riding;
     const moving = riding && !bike.footDown;
-    // Twice damped, so the head starts and stops turning smoothly. The fall is too.
+    // Twice damped, so the head starts and stops turning smoothly. A fall is three times: it starts from nothing.
     to('turnA', moving ? bendAngle(bike) : 0, CAMERA.turnRate * 1.8);
     to('turn', state.turnA, CAMERA.turnRate * 1.8);
     to('lean', riding ? view.lean : state.lean, CAMERA.rollRate);
@@ -73,9 +86,11 @@ export function createHelmet({ route, settings, baseFov }) {
     to('nod', clamp(state.accel, -9, 9) * CAMERA.nod, CAMERA.swayRate);
     state.fov = damp(state.fov, baseFov + CAMERA.widen * Math.min(1.2, (bike.speed / 40) ** 1.5), 2, dt); // even after a restart
     to('fallA', riding ? 0 : 1, CAMERA.fall.rate);
-    to('fall', state.fallA, CAMERA.fall.rate);
+    to('fallB', state.fallA, CAMERA.fall.rate);
+    to('fall', state.fallB, CAMERA.fall.rate);
     to('rough', moving ? Math.min(1, bike.speed / 35) : 0, 3);
-    if (riding) state.yaw = view.yaw;
+    if (snap) Object.assign(state, { yaw: view.yaw, spin: 0 });
+    else if (riding) heading(dt, view.yaw);
     else { // the turn it fell in runs out
       state.yaw += state.spin * dt;
       state.spin = damp(state.spin, 0, CAMERA.fall.rate, dt);
@@ -138,7 +153,6 @@ export function createHelmet({ route, settings, baseFov }) {
       const rate = dt ? wrap(yaw - lastYaw) / dt : lastRate;
       const placed = cut || moved > Math.max(CAMERA.step, bike.speed * dt * 2) || (riding && (fallen || Math.abs(rate - lastRate) > CAMERA.twist));
       last.copy(position);
-      lastYaw = yaw;
       lastRate = placed ? NaN : rate; // a jump's own rate says nothing about the next frame
       if (placed) {
         state.accel = 0;
@@ -151,8 +165,8 @@ export function createHelmet({ route, settings, baseFov }) {
       }
       state.clock += dt;
       look(dt, input);
-      if (riding) state.spin = placed || !dt ? 0 : rate;
       follow(dt, bike, placed);
+      lastYaw = yaw;
       if (mode === 'chase') chase(dt, bike, placed);
       else {
         rider(bike);

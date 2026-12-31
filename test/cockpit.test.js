@@ -102,7 +102,13 @@ for (const kind of Object.keys(BIKES)) {
       let falls = 0;
       let stood = 0;
       ctx.events.on('fall', () => falls++);
-      Object.assign(ctx.input, { steer, brake: 1, throttle: 0 });
+      // Lean right over first, then grab a full brake: the front lets go. Steering alone never does that.
+      Object.assign(ctx.input, { steer, brake: 0, throttle: 0 });
+      for (let i = 0; i < 60 * 3 && Math.abs(bike.lean) < bike.spec.maxLean * 0.8 && !falls; i++) {
+        frame();
+        seen.look();
+      }
+      ctx.input.brake = 1;
       for (let i = 0; i < 60 * 8 && stood < 60 * 2; i++) {
         frame();
         seen.look();
@@ -125,6 +131,22 @@ for (const kind of Object.keys(BIKES)) {
     }
   });
 }
+
+test('a sudden change in turn rate is softened, and a steady turn has no lag', () => {
+  const { bike, camera, frame } = setup();
+  frame();
+  let yaw = bike.view.yaw;
+  frame({ yaw });
+  const seen = steadiness(camera);
+  seen.look();
+  for (let i = 0; i < 60; i++) {
+    yaw += 0.5 * dt;
+    frame({ yaw });
+    seen.look();
+  }
+  assert.ok(seen.jerk < 0.004, `turn speed jumped by ${seen.jerk.toFixed(4)} rad between frames`);
+  assert.ok(between(yawOf(camera), yaw) < 0.002, `${between(yawOf(camera), yaw).toFixed(4)} rad behind the bike`);
+});
 
 test('a restart elsewhere cuts to the new place at once', () => {
   const { bike, camera, frame } = setup();

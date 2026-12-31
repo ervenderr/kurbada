@@ -1,15 +1,13 @@
 // The rider's view: bike, hands, instruments, mirrors and the helmet camera.
 import * as THREE from 'three';
 import { RENDER } from '../config.js';
-import { SHADOW_ONLY } from '../core/renderer.js';
 import { createScreen, readout } from './gauges.js';
 import { createHelmet, damp } from './helmet.js';
-import { buildBike, buildCockpit } from './model.js';
+import { buildCockpit } from './model.js';
 import { wrist } from './hands.js';
 import { screenMaterial } from './materials.js';
 import { createMirrors, createSelfShadow } from './passes.js';
 
-export { buildBike };
 const LOCKS = [0, 0.35, 1]; // what the horizon key steps through
 const LEVER_PULL = 0.19; // radians
 const TWIST = 0.75; // of the throttle grip, fully open
@@ -69,15 +67,6 @@ function createView(ctx) {
       const panel = new THREE.Mesh(new THREE.PlaneGeometry(...size).translate(0, 0, 0.0062), screenMaterial(screen.texture, screen.glow));
       panel.receiveShadow = true;
       holder.add(panel);
-      // One cheap mesh throws the shadow on the road instead of dozens of detailed parts.
-      m.group.traverse((o) => { o.castShadow = false; });
-      const shadow = buildBike(kind);
-      shadow.traverse((o) => {
-        o.layers.set(SHADOW_ONLY);
-      });
-      m.group.add(shadow);
-      m.shadow = shadow;
-      m.rider.castShadow = m.head.castShadow = true;
       m.group.rotation.order = 'YXZ';
       models.set(kind, { ...m, show: screen.show });
       scene.add(m.group);
@@ -157,8 +146,9 @@ function createView(ctx) {
       // From the helmet the rider has no head, and after a fall no body in the way either.
       const inside = mode === 'rider';
       const down = bike.state === 'fallen' || rising;
-      model.head.layers.set(inside ? SHADOW_ONLY : 0);
-      for (const part of [model.rider, ...model.sides.flatMap((s) => [s.hand, s.arm])]) part.layers.set(inside && down ? SHADOW_ONLY : 0);
+      const show = (part, on) => (on ? part.layers.enable(0) : part.layers.disable(0)); // its shadow stays
+      show(model.head, !inside);
+      for (const part of [model.rider, ...model.sides.flatMap((s) => [s.hand, s.arm])]) show(part, !(inside && down));
       moveBike(dt, bike);
       moveHands(dt, bike);
       showGauges(dt, bike);

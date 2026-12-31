@@ -2,6 +2,7 @@
 // +Z forward) and mirrored for the right.
 import * as THREE from 'three';
 import { mirrored, patch, steps } from '../vehicles/geometry.js';
+import { SKIN } from './config.js';
 import { LOOK, tint } from './materials.js';
 import { blend, limb, loft, pad, skin } from './shapes.js';
 
@@ -49,7 +50,7 @@ function restyle(geometry, styleAt) {
 }
 
 export function addHand(b, color) {
-  const size = b.full ? 0.0034 : 0.007;
+  const size = b.full ? SKIN.hand : SKIN.cheapHand;
   const distance = handDistance();
   const bounds = [[-0.082, -0.05, -0.137], [0.056, 0.062, 0.096]];
   const accent = tint(LOOK.cloth, color);
@@ -101,7 +102,7 @@ export function addSleeve(b, color) {
     const r = lerp(0.033, 0.062, t ** 0.7) + crease * (0.65 + 0.35 * Math.sin(v * 2 + t * 5));
     return [Math.cos(v) * r * 1.06, Math.sin(v) * r * 0.94 - 0.008 * Math.sin(t * Math.PI), -0.022 - t * (SLEEVE - 0.022)];
   };
-  b.add('trim', patch(fn, steps(0, 1, b.n(56)), steps(0, Math.PI * 2, b.n(32)), { from: fn(0.5, 0).map((c, i) => (i ? c : 0)) }), tint(LOOK.cloth, color));
+  b.add('trim', patch(fn, steps(0, 1, b.n(48)), steps(0, Math.PI * 2, b.n(28)), { from: fn(0.5, 0).map((c, i) => (i ? c : 0)) }), tint(LOOK.cloth, color));
   // Reflective piping along the outside.
   const pipe = (t, w) => {
     const p = fn(t, 0.35 + w * 0.09);
@@ -111,7 +112,7 @@ export function addSleeve(b, color) {
 }
 
 // The rider without the head, which would block the view from inside it. Joints come from the bike's rig.
-export function addRider(b, rig, seat, elbow, wristAt = null) {
+export function addRider(b, rig, seat, elbow) {
   const both = (f) => { const [p, q] = [f(1), f(-1)]; return (x, y, z) => Math.min(p(x, y, z), q(x, y, z)); };
   const side = ([x, y, z], s) => [x * s, y, z];
   const shoulder = [0.185, seat - 0.27, -0.14];
@@ -119,13 +120,7 @@ export function addRider(b, rig, seat, elbow, wristAt = null) {
   const torso = blend(0.12, both((s) => limb([0.045 * s, hipY + 0.04, hipZ + 0.01], [0.06 * s, seat - 0.36, -0.15], 0.125, 0.125)), both((s) => limb([0, seat - 0.3, -0.15], side(shoulder, s), 0.1, 0.075)), both((s) => limb(side(shoulder, s), side(elbow, s), 0.072, 0.056)));
   const legs = blend(0.05, both((s) => limb(side(rig.hip, s), side(rig.knee, s), 0.098, 0.072)), both((s) => limb(side(rig.knee, s), side(rig.foot, s), 0.07, 0.047)));
   const shoes = both((s) => blend(0.03, limb([rig.foot[0] * s, rig.foot[1] + 0.05, rig.foot[2]], side(rig.foot, s), 0.052, 0.045), limb(side(rig.foot, s), side(rig.toe, s), 0.045, 0.04)));
-  if (wristAt) {
-    const { x, y, z } = rig.grip;
-    const cell = b.full ? 0.011 : 0.022;
-    b.add('trim', skin(both((s) => limb(side(elbow, s), side(wristAt, s), 0.056, 0.041)), [[-0.62, y - 0.25, -0.15], [0.62, y + 0.12, z + 0.05]], cell), tint(LOOK.cloth, rig.jacket));
-    b.add('trim', skin(both((s) => blend(0.03, limb(side(wristAt, s), [x * s, y + 0.03, z], 0.036, 0.034), limb([(x - 0.035) * s, y + 0.004, z + 0.026], [(x + 0.03) * s, y, z + 0.018], 0.026))), [[-0.5, y - 0.09, z - 0.2], [0.5, y + 0.1, z + 0.1]], cell * 0.7), LOOK.leather);
-  }
-  const cell = b.full ? 0.017 : 0.045;
+  const cell = b.full ? SKIN.body : SKIN.cheapBody;
   const box = [[-0.62, 0.15, -0.5], [0.62, seat + 0.2, 0.62]];
   b.add('trim', skin(torso, [[-0.62, hipY - 0.15, -0.42], [0.62, seat - 0.05, 0.3]], cell), tint(LOOK.cloth, rig.jacket));
   b.add('trim', skin(legs, box, cell), tint(LOOK.cloth, 0x1d2530));
@@ -133,7 +128,7 @@ export function addRider(b, rig, seat, elbow, wristAt = null) {
 }
 
 export function addHead(b, rig, seat) {
-  const cell = b.full ? 0.017 : 0.045;
+  const cell = b.full ? SKIN.body : SKIN.cheapBody;
   const head = [0, seat - 0.02, -0.1];
   b.add('trim', skin(limb([0, seat - 0.32, -0.15], [0, seat - 0.15, -0.13], 0.085, 0.068), [[-0.12, seat - 0.44, -0.27], [0.12, seat - 0.04, -0.02]], cell), tint(LOOK.cloth, rig.jacket));
   // Helmet: a shell with a dark visor and a chin bar.

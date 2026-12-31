@@ -10,6 +10,7 @@ export const CAMERA = {
   bendLimit: 0.42,
   turnRate: 3.2, // 1/s, how fast the head follows
   rollRate: 9,
+  yawRate: 14, // 1/s, how fast the view takes over a sudden change in the bike's turning
   sway: 0.0105, // metres of head movement per m/s² of acceleration
   swayLimit: 0.06,
   nod: 0.0035, // radians per m/s²
@@ -17,7 +18,7 @@ export const CAMERA = {
   shake: 0.0011, // metres at full speed
   widen: 7, // degrees of extra view at 40 m/s
   look: { mouse: 0.0022, pad: 1.5, yaw: 1.7, up: 0.6, down: 0.85, hold: 0.7, back: 3.5 },
-  fall: { height: 0.42, aside: 0.95, behind: 0.5, roll: 0.8, pitch: -0.1, rate: 5 },
+  fall: { height: 0.42, aside: 0.95, behind: 0.5, roll: 0.8, pitch: -0.1, rate: 7.5 },
   jump: 45, // metres between two frames that mean a restart elsewhere: the view cuts there at once
   step: 0.5, // metres of a smaller one, such as the reset key: the view glides there
   twist: 1.2, // rad/s the turn rate changes by in one frame only when knocked or reset, which glides too
@@ -29,6 +30,7 @@ export const CHASE = { back: 3.3, up: 1.75, ahead: 5, rate: 5, lean: 0.12 };
 
 export const MIRRORS = { width: 320, height: 208, rate: 24, fov: 26, far: 900 }; // rate is pictures per second for each mirror
 export const SELF_SHADOW = { size: 1024, half: 0.85, softness: 1.3 };
+export const SKIN = { hand: 0.0046, body: 0.021, cheapHand: 0.0095, cheapBody: 0.045 }; // metres between points of the rider's surface
 export const FUEL = { full: 0.82, range: 260000 }; // share of a tank at the start, metres per tank
 
 // Where each bike's parts sit. axle: height is the wheel radius. grip: middle of the left grip.
