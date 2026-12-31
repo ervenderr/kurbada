@@ -69,11 +69,10 @@ function createView(ctx) {
       const shadow = buildBike(kind);
       shadow.traverse((o) => {
         o.layers.set(SHADOW_ONLY);
-        o.userData.outside = true;
       });
       m.group.add(shadow);
       m.shadow = shadow;
-      m.rider.castShadow = true;
+      m.rider.castShadow = m.head.castShadow = true;
       m.group.rotation.order = 'YXZ';
       models.set(kind, { ...m, show: screen.show });
       scene.add(m.group);
@@ -150,7 +149,11 @@ function createView(ctx) {
     update(dt, next) {
       const { bike } = ctx;
       mode = next;
-      model.rider.layers.set(mode === 'chase' ? 0 : SHADOW_ONLY);
+      // From the helmet the rider has no head, and after a fall no body in the way either.
+      const inside = mode === 'rider';
+      const down = bike.state === 'fallen';
+      model.head.layers.set(inside ? SHADOW_ONLY : 0);
+      for (const part of [model.rider, ...model.sides.flatMap((s) => [s.hand, s.arm])]) part.layers.set(inside && down ? SHADOW_ONLY : 0);
       moveBike(dt, bike);
       moveHands(dt, bike);
       showGauges(dt, bike);

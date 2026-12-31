@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { CLEAR, LOOK, addControls, addFork, addMirrors, bolt, brakeDisc, facing, hose, loft, mark, mudguard, patch, steps, tint, turned } from './parts.js';
 
-const METER = { at: [0, 1.066, 0.512], normal: [0, 0.78, -0.64] };
-export const instruments = { dials: [], screen: { frame: facing(METER.at, METER.normal), size: [0.112, 0.063] } };
+const METER = { at: [0, 1.104, 0.485], normal: [0, 0.78, -0.64] };
+export const instruments = { dials: [], screen: { frame: facing(METER.at, METER.normal), size: [0.146, 0.082] } };
 
 export function build(kit, rig, eye) {
   const { steer: b, body } = kit;
@@ -11,17 +11,17 @@ export function build(kit, rig, eye) {
 
   // One smooth cover from switch to switch: painted front, dark back.
   const rows = [[-0.212, 0.448, 1.004, 0.024, 0.021, 2.2], [-0.18, 0.462, 1.01, 0.043, 0.034, 2.4], [-0.1, 0.497, 1.02, 0.073, 0.047, 2.5], [0, 0.51, 1.022, 0.088, 0.054, 2.5], [0.1, 0.497, 1.02, 0.073, 0.047, 2.5], [0.18, 0.462, 1.01, 0.043, 0.034, 2.4], [0.212, 0.448, 1.004, 0.024, 0.021, 2.2]];
-  b.add('trim', loft(b, 'x', rows, { around: 40, along: 6 }), tint(LOOK.plastic, 0x2a2826));
+  b.add('trim', loft(b, 'x', rows, { around: 40, along: 6 }), tint(LOOK.plastic, 0x3b3835));
   const outer = rows.map(([x, z, y, d, h, n]) => [x * 0.985, z + 0.003, y, d + 0.0045, h + 0.0045, n]);
-  b.add('paint', loft(b, 'x', outer.slice(1, -1), { around: 30, along: 6, arc: [-1.7, 1.55] }));
-  b.add('trim', loft(b, 'x', outer.slice(1, -1).map(([x, z, y, d, h, n]) => [x, z, y, d + 0.0012, h + 0.0012, n]), { around: 3, along: 6, arc: [1.53, 1.6] }), LOOK.chrome);
+  b.add('paint', loft(b, 'x', outer, { around: 32, along: 4, arc: [-1.7, 2.45], span: [-0.18, 0.18] }));
+  b.add('trim', loft(b, 'x', outer.map(([x, z, y, d, h, n]) => [x, z, y, d + 0.0012, h + 0.0012, n]), { around: 3, along: 4, arc: [2.42, 2.5], span: [-0.181, 0.181] }), LOOK.chrome);
   b.add('trim', turned(b, [[0, 0.055], [0.006, 0.06], [0.016, 0.06], [0.02, 0.054]], 36).rotateY(-Math.PI / 2).translate(0, 1.015, 0.585), LOOK.chrome);
   b.add('trim', new THREE.SphereGeometry(0.055, b.n(24), b.n(12)).scale(1, 1, 0.4).translate(0, 1.015, 0.594), LOOK.headlamp);
 
   // Oval meter with a chrome ring, sunk behind a small visor.
   const { frame, size: [w, h] } = instruments.screen;
   const put = (g) => g.applyMatrix4(frame);
-  b.add('trim', put(loft(b, 'z', [[-0.045, 0, -0.01, w * 0.55, h * 0.6, 2.8], [-0.012, 0, 0, w * 0.69, h * 0.84, 2.9], [0.005, 0, 0, w * 0.685, h * 0.83, 2.9]], { around: 52, along: 4 })), tint(LOOK.plastic, 0x2a2826));
+  b.add('trim', put(loft(b, 'z', [[-0.045, 0, -0.01, w * 0.55, h * 0.6, 2.8], [-0.012, 0, 0, w * 0.69, h * 0.84, 2.9], [0.005, 0, 0, w * 0.685, h * 0.83, 2.9]], { around: 52, along: 4 })), tint(LOOK.plastic, 0x3b3835));
   b.add('trim', put(loft(b, 'z', [[0.0, 0, 0, w * 0.665, h * 0.8, 2.9], [0.0055, 0, 0, w * 0.665, h * 0.8, 2.9], [0.0095, 0, 0, w * 0.64, h * 0.755, 2.9], [0.0085, 0, 0, w * 0.615, h * 0.71, 2.9]].sort((p, q) => p[0] - q[0]), { around: 56, along: 3 })), LOOK.chrome);
   b.add('trim', put(new THREE.CircleGeometry(1, b.n(52)).scale(w * 0.64, h * 0.745, 1).translate(0, 0, 0.0042)), LOOK.gloss);
   [LOOK.amber, tint(LOOK.amber, 0x12408f), LOOK.amber].forEach((look, i) => b.add('trim', put(b.drum(0.003, 0.0012, [(i - 1) * 0.024, h * 0.595, 0.0052], 'z', 12)), look));
@@ -53,13 +53,13 @@ function buildBody(b, rig) {
   const apron = (u, v) => [v * width(u), 0.33 + u * 0.6, 0.665 - u * 0.13 - 0.1 * v * v];
   b.add('paint', patch(apron, steps(0, 1, b.n(22)), steps(-1, 1, b.n(22)), { from: [0, 0.6, 0.3] }));
   const panel = (u, v) => [v * (width(u) - 0.004), 0.33 + u * 0.605, 0.575 - u * 0.11 - 0.02 * Math.abs(v) ** 6 * 0 + 0.018 * v * v];
-  const dark = tint(LOOK.plastic, 0x2a2826);
+  const dark = tint(LOOK.plastic, 0x8b8272); // warm grey inside the shield
   b.add('trim', patch(panel, steps(0, 1, b.n(20)), steps(-1, 1, b.n(20)), { from: [0, 0.6, 1] }), dark);
   for (const s of [-1, 1]) b.add('trim', b.tube(steps(0, 1, 12).map((u) => { const [p, q] = [apron(u, s), panel(u, s)]; return [p[0], (p[1] + q[1]) / 2, (p[2] + q[2]) / 2]; }), 0.0085, 10), LOOK.rubber);
   const top = [apron(1, -1), apron(1, -0.5), apron(1, 0), apron(1, 0.5), apron(1, 1)].map(([x, y, z]) => [x, y + 0.002, z - 0.035]);
   b.add('trim', loft(b, 'x', top.map(([x, y, z]) => [x, z, y, 0.045 * (1 - 0.6 * Math.abs(x / 0.2) ** 3), 0.012, 2.6]), { around: 20, along: 5 }), dark);
   const box = facing([0.075, 0.76, 0.487], [0, 0.18, -1]);
-  b.add('trim', b.box([0.15, 0.12, 0.014], [0, 0, 0.002], [0, 0, 0], 0.012).applyMatrix4(box), tint(LOOK.smooth, 0x302d2a));
+  b.add('trim', b.box([0.15, 0.12, 0.014], [0, 0, 0.002], [0, 0, 0], 0.012).applyMatrix4(box), tint(LOOK.smooth, 0x9a907f));
   b.add('trim', b.box([0.036, 0.013, 0.008], [0, 0.042, 0.011], [0, 0, 0], 0.003).applyMatrix4(box), LOOK.black);
   const key = facing([-0.085, 0.83, 0.476], [0, 0.35, -1]);
   b.add('trim', b.drum(0.021, 0.01, [0, 0, 0.004], 'z', 30, 0.92).applyMatrix4(key), LOOK.black);

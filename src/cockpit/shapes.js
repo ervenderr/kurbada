@@ -11,11 +11,12 @@ const PLACE = { // [along, across, up] -> [x, y, z]
 };
 
 // A closed skin through sections [along, centre across, centre up, half width, half height, squareness (2 is an ellipse)].
-// `axis` is the direction of `along`. `arc` limits it to part of the way round, for shells.
-export function loft(b, axis, rows, { around = 28, along = 6, arc = [0, TAU], inside = false } = {}) {
+// `axis` is the direction of `along`. `arc` limits it to part of the way round and `span` to part of its length, so a
+// stripe follows the same surface as the body under it.
+export function loft(b, axis, rows, { around = 28, along = 6, arc = [0, TAU], span, inside = false } = {}) {
   const sorted = [...rows].sort((p, q) => p[0] - q[0]);
   const at = [1, 2, 3, 4, 5].map((k) => curve(sorted.map((r) => [r[0], r[k] ?? 2.4])));
-  const [first, last] = [sorted[0][0], sorted.at(-1)[0]];
+  const [first, last] = span ?? [sorted[0][0], sorted.at(-1)[0]];
   const fn = (t, v) => {
     const [ca, cu, w, h, n] = at.map((f) => f(t));
     return PLACE[axis](t, ca + w * pow(Math.cos(v), 2 / n), cu + h * pow(Math.sin(v), 2 / n));

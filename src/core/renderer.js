@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  EffectComposer, RenderPass, EffectPass, BloomEffect, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect,
+  EffectComposer, RenderPass, EffectPass, BloomEffect, HueSaturationEffect, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
 import { RENDER } from '../config.js';
@@ -14,10 +14,10 @@ installHaze();
 const LIGHT = {
   sun: 6.2,
   sunColor: 0xfff0d8,
-  sky: 0.62, // strength of the light and reflections from the sky
+  sky: 0.72, // strength of the light and reflections from the sky
   ground: 0x3d4a2c, // sunlit slopes seen from above, for light from below
-  exposure: 0.62,
-  haze: 0.00021, // per metre
+  exposure: 0.88,
+  haze: 0.00017, // per metre
   shadowRange: 55, // metres each way from the middle of the shadow map
   shadowAhead: 38, // the middle lies this far in front of the rider
 };
@@ -69,7 +69,7 @@ export function createRenderer(container) {
   const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
   composer.addPass(new RenderPass(scene, camera));
   const ao = new N8AOPostPass(scene, camera, 1, 1);
-  Object.assign(ao.configuration, { aoRadius: 2.2, distanceFalloff: 1, intensity: 2.6, halfRes: true, depthAwareUpsampling: true });
+  Object.assign(ao.configuration, { aoRadius: 1.4, distanceFalloff: 1, intensity: 1.7, halfRes: true, depthAwareUpsampling: true });
   ao.setQualityMode('Performance');
   ao.autoDetectTransparency = false; // smoke and flashes would switch on an extra pass over the whole scene
   composer.addPass(ao);
@@ -78,6 +78,7 @@ export function createRenderer(container) {
     new BloomEffect({ intensity: 0.35, luminanceThreshold: 1, luminanceSmoothing: 0.3, mipmapBlur: true }),
     new VignetteEffect({ offset: 0.3, darkness: 0.4 }),
     new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }),
+    new HueSaturationEffect({ saturation: 0.14 }),
   ));
   composer.addPass(new EffectPass(camera, new SMAAEffect()));
 

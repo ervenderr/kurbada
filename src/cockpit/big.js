@@ -4,13 +4,13 @@ import { DIALS } from './gauges.js';
 import { CLEAR, LOOK, V, addControls, addFork, addMirrors, bolt, brakeDisc, facing, hose, loft, mark, mudguard, patch, plate, steps, tint, turned } from './parts.js';
 
 const CREAM = { color: 0xd9cfb4, rough: 0.16, metal: 0 };
-const CLOCK = { r: 0.047, x: 0.056, y: 1.093, z: 0.665, tilt: 0.82 };
+const CLOCK = { r: 0.055, x: 0.066, y: 1.108, z: 0.645, tilt: 0.78 };
 const NORMAL = [0, Math.sin(CLOCK.tilt), -Math.cos(CLOCK.tilt)];
 
 // Where the instruments sit: frames that face the rider.
 export const instruments = {
   dials: [{ frame: facing([CLOCK.x, CLOCK.y, CLOCK.z], NORMAL), r: CLOCK.r, ...DIALS.speed, value: (bike) => bike.speed * 3.6 }, { frame: facing([-CLOCK.x, CLOCK.y, CLOCK.z], NORMAL), r: CLOCK.r, ...DIALS.rpm, value: (bike) => bike.rpm / 1000 }],
-  screen: { frame: facing([0, CLOCK.y - 0.033, CLOCK.z - 0.0335], NORMAL), size: [0.03, 0.0386] },
+  screen: { frame: facing([0, CLOCK.y - 0.046, CLOCK.z - 0.044], NORMAL), size: [0.036, 0.0463] },
 };
 
 export function build(kit, rig, eye) {
@@ -60,19 +60,19 @@ export function build(kit, rig, eye) {
     b.add('trim', b.box([0.008, 0.06, 0.09], [s * 0.102, 0.945, 0.69], [0.1, 0, 0], 0.003), LOOK.black);
     b.add('trim', b.drum(0.012, 0.012, [s * 0.104, 0.942, 0.73], 'x', 6), LOOK.steel);
     b.add('trim', b.tube([[s * 0.1, 0.9, 0.7], [s * 0.17, 0.9, 0.71]], 0.006, 8), LOOK.black);
-    b.add('trim', loft(b, 'x', [[0.16, 0.71, 0.9, 0.017, 0.013], [0.18, 0.71, 0.9, 0.024, 0.019], [0.212, 0.71, 0.9, 0.022, 0.017], [0.22, 0.71, 0.9, 0.006, 0.005]], { along: 3, around: 18 }).scale(s, 1, 1), LOOK.amber);
   }
-  const screen = (u, v) => [u * (0.125 - 0.03 * v ** 2), 1.018 + v * 0.125, 0.792 - v * 0.065 - u * u * 0.075];
+  b.both('trim', loft(b, 'x', [[0.16, 0.71, 0.9, 0.017, 0.013], [0.18, 0.71, 0.9, 0.024, 0.019], [0.212, 0.71, 0.9, 0.022, 0.017], [0.22, 0.71, 0.9, 0.006, 0.005]], { along: 8, around: 28 }), LOOK.amber);
+  const screen = (u, v) => [u * (0.125 - 0.03 * v ** 2), 1.018 + v * 0.125, 0.808 - v * 0.05 - u * u * 0.045];
   b.add('glass', patch(screen, steps(-1, 1, b.n(18)), steps(0, 1, b.n(8)), { from: [0, 1.05, 0.4] }), CLEAR.smoke);
   b.add('trim', b.tube(steps(-1, 1, 14).map((u) => screen(u, 1)), 0.0026, 6), LOOK.rubber);
   for (const s of [-0.62, 0.62]) bolt(b, facing(screen(s, 0.12), [0, 0.45, -1]), 0.005, LOOK.black);
 
   addMirrors(b, rig, eye, [[0.248, 1.09, 0.505], [0.262, 1.125, 0.525], [0.315, 1.18, 0.56]], LOOK.chrome);
   // Cables and the brake hose sweep forward of the clocks and down.
-  hose(b, [[0.215, 1.075, 0.53], [0.15, 1.1, 0.64], [0.085, 1.06, 0.705], [0.07, 0.95, 0.64], [0.06, 0.8, 0.52]], 0.0036);
-  hose(b, [[-0.25, 1.075, 0.49], [-0.17, 1.1, 0.625], [-0.11, 1.05, 0.7], [-0.085, 0.95, 0.65], [-0.05, 0.8, 0.53]], 0.0033);
-  hose(b, [[-0.25, 1.065, 0.485], [-0.18, 1.085, 0.61], [-0.12, 1.03, 0.685], [-0.09, 0.94, 0.64], [-0.055, 0.8, 0.52]], 0.0033);
-  hose(b, [[-0.2, 1.09, 0.545], [-0.14, 1.1, 0.65], [-0.12, 1.0, 0.71], [-0.135, 0.8, 0.77], [-0.12, 0.5, 0.93]], 0.0042);
+  hose(b, [[0.215, 1.075, 0.53], [0.165, 1.085, 0.63], [0.125, 1.02, 0.7], [0.08, 0.93, 0.65], [0.06, 0.8, 0.52]], 0.0036);
+  hose(b, [[-0.25, 1.075, 0.49], [-0.18, 1.085, 0.61], [-0.135, 1.02, 0.695], [-0.09, 0.93, 0.65], [-0.05, 0.8, 0.53]], 0.0033);
+  hose(b, [[-0.25, 1.065, 0.485], [-0.185, 1.07, 0.6], [-0.145, 1.0, 0.68], [-0.095, 0.92, 0.64], [-0.055, 0.8, 0.52]], 0.0033);
+  hose(b, [[-0.2, 1.09, 0.545], [-0.165, 1.08, 0.64], [-0.14, 1.0, 0.71], [-0.135, 0.8, 0.77], [-0.12, 0.5, 0.93]], 0.0042);
   hose(b, [[-0.24, 1.05, 0.5], [-0.15, 1.035, 0.565], [-0.09, 1.0, 0.63], [-0.03, 0.93, 0.62]], 0.0048);
   hose(b, [[0.24, 1.05, 0.5], [0.15, 1.035, 0.565], [0.09, 1.0, 0.63], [0.03, 0.93, 0.62]], 0.0048);
 
@@ -88,8 +88,8 @@ function buildBody(b, rig) {
   const tank = [[-0.07, 0, 0.845, 0.085, 0.045, 2.6], [0.0, 0, 0.862, 0.108, 0.075, 2.6], [0.12, 0, 0.88, 0.137, 0.103, 2.7], [0.27, 0, 0.893, 0.158, 0.113, 2.8], [0.4, 0, 0.898, 0.15, 0.106, 2.8], [0.48, 0, 0.896, 0.118, 0.09, 2.6], [0.525, 0, 0.89, 0.07, 0.06, 2.4], [0.535, 0, 0.888, 0.03, 0.03, 2.2]];
   b.add('paint', loft(b, 'z', tank, { around: 56, along: 6 }));
   const over = tank.map(([z, x, y, w, h, n]) => [z, x, y, w + 0.0008, h + 0.0008, n]);
-  for (const [p, q] of [[1.05, 1.24], [1.3, 1.335]]) b.both('trim', loft(b, 'z', over.slice(1, -1), { around: 8, along: 6, arc: [p, q] }), CREAM);
-  b.both('trim', loft(b, 'z', over.slice(1, 5).map(([z, x, y, w, h, n]) => [z, x, y, w + 0.004, h, n]), { around: 14, along: 6, arc: [-0.45, 0.28] }), LOOK.rubber); // knee pads
+  for (const [p, q] of [[1.05, 1.24], [1.3, 1.335]]) b.both('trim', loft(b, 'z', over, { around: 8, along: 6, arc: [p, q], span: [0.0, 0.5] }), CREAM);
+  b.both('trim', loft(b, 'z', over.map(([z, x, y, w, h, n]) => [z, x, y, w + 0.0035, h, n]), { around: 14, along: 4, arc: [-0.6, 0.18], span: [0.0, 0.2] }), LOOK.rubber); // knee pads
   // Filler cap.
   const cap = facing([0, 1.0035, 0.3], [0, 1, -0.06], V(0, 0, 1));
   b.add('trim', b.drum(0.037, 0.008, [0, 0, 0], 'z', 40, 0.95).applyMatrix4(cap), LOOK.chrome);

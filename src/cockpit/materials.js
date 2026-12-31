@@ -6,9 +6,9 @@ import { SELF_SHADOW } from './config.js';
 // The third number of `surface` glows when positive. From 0 to -1 it is plastic pebbling, below -1 it is leather or cloth.
 const surface = (color, rough, metal = 0, glow = 0) => ({ color, rough, metal, glow });
 export const LOOK = {
-  rubber: surface(0x121213, 0.82, 0, -0.5),
-  plastic: surface(0x1c1d1f, 0.62, 0, -0.75),
-  smooth: surface(0x17181a, 0.42, 0, -0.12),
+  rubber: surface(0x1b1b1c, 0.82, 0, -0.5),
+  plastic: surface(0x2b2c2e, 0.6, 0, -0.75),
+  smooth: surface(0x232426, 0.42, 0, -0.12),
   gloss: surface(0x0a0b0c, 0.13),
   gap: surface(0x030303, 0.95),
   seat: surface(0x161617, 0.7, 0, -1.6),
@@ -16,7 +16,7 @@ export const LOOK = {
   steel: surface(0xb9bdc0, 0.26, 1),
   alloy: surface(0xa5aaae, 0.36, 1),
   cast: surface(0x6d7173, 0.52, 0.9, -0.5),
-  black: surface(0x1e1f21, 0.42, 0.75),
+  black: surface(0x3a3b3d, 0.44, 0.7),
   iron: surface(0x454547, 0.6, 0.8),
   disc: surface(0x8d9194, 0.3, 1),
   gold: surface(0xb98a37, 0.28, 1),
@@ -26,7 +26,7 @@ export const LOOK = {
   tail: surface(0xb40a10, 0.2, 0, 0.5),
   amber: surface(0xd86a08, 0.2, 0, 0.25),
   red: surface(0xa3140f, 0.4),
-  leather: surface(0x17171a, 0.6, 0, -1.8),
+  leather: surface(0x2a2929, 0.56, 0, -1.8),
   cloth: surface(0x2b2d30, 0.92, 0, -1.9),
 };
 export const tint = (look, color) => ({ ...look, color });
@@ -113,7 +113,7 @@ function dress(material, { perVertex }) {
     shader.vertexShader = v;
 
     let f = swap(shader.fragmentShader, '#include <common>', `#include <common>
-      ${perVertex ? 'varying vec3 vSurface;' : 'const vec3 vSurface = vec3(0.0);'}
+      ${perVertex ? '#define DUST 1.0\nvarying vec3 vSurface;' : '#define DUST 0.22\nconst vec3 vSurface = vec3(0.0);'}
       varying vec3 vSelf; varying vec3 vPart; varying vec3 vPartNormal;
       uniform highp sampler2DShadow selfMap; uniform float selfOn; uniform sampler2D detailMap; uniform mat3 normalMatrix;
       vec2 partUv; vec3 partU, partV; float partLod, partDirt;
@@ -134,12 +134,12 @@ function dress(material, { perVertex }) {
         partLod = max(across.x, max(across.y, across.z));
         partDirt = smoothstep(0.35, 0.75, detailAt(partUv, 0.21).b * 0.6 + detailAt(partUv + 0.03, 0.057).b * 0.4);
         // Road dust settles on what faces up.
-        float dust = partDirt * (0.03 + 0.13 * smoothstep(0.2, 0.9, normalize(vPartNormal).y)) * (1.0 - max(vSurface.z, 0.0));
+        float dust = partDirt * (0.03 + 0.13 * smoothstep(0.2, 0.9, normalize(vPartNormal).y)) * (1.0 - max(vSurface.z, 0.0)) * DUST;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.255, 0.20), dust);
       }`);
     f = swap(f, '#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       ${perVertex ? 'roughnessFactor = vSurface.x;' : ''}
-      roughnessFactor = clamp(roughnessFactor + (partDirt - 0.35) * 0.16 + detailAt(partUv, 0.09).a * 0.25, 0.04, 1.0);`);
+      roughnessFactor = clamp(roughnessFactor + (partDirt - 0.35) * 0.16 * DUST + detailAt(partUv, 0.055).a * 0.1, 0.04, 1.0);`);
     f = swap(f, '#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${perVertex ? 'metalnessFactor = vSurface.y;' : ''}`);
     f = swap(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * max(vSurface.z, 0.0);');
     if (perVertex) {

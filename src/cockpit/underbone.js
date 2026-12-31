@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { LOOK, V, addControls, addFork, addMirrors, bolt, brakeDisc, facing, hose, loft, mark, mudguard, patch, steps, tint, turned } from './parts.js';
 
-const METER = { at: [0, 1.074, 0.548], normal: [0, 0.8, -0.62] };
-export const instruments = { dials: [], screen: { frame: facing(METER.at, METER.normal), size: [0.124, 0.07] } };
+const METER = { at: [0, 1.108, 0.52], normal: [0, 0.8, -0.62] };
+export const instruments = { dials: [], screen: { frame: facing(METER.at, METER.normal), size: [0.156, 0.0878] } };
 
 export function build(kit, rig, eye) {
   const { steer: b, body } = kit;
@@ -13,8 +13,8 @@ export function build(kit, rig, eye) {
   const rows = [[-0.215, 0.468, 1.006, 0.02, 0.018, 2.6], [-0.19, 0.478, 1.01, 0.034, 0.028, 2.8], [-0.12, 0.515, 1.02, 0.062, 0.041, 3], [0, 0.535, 1.024, 0.08, 0.046, 3.2], [0.12, 0.515, 1.02, 0.062, 0.041, 3], [0.19, 0.478, 1.01, 0.034, 0.028, 2.8], [0.215, 0.468, 1.006, 0.02, 0.018, 2.6]];
   b.add('trim', loft(b, 'x', rows, { around: 40, along: 6 }), LOOK.plastic);
   const outer = rows.map(([x, z, y, d, h, n]) => [x * 0.985, z + 0.004, y - 0.002, d + 0.0045, h + 0.0045, n]);
-  b.add('paint', loft(b, 'x', outer.slice(1, -1), { around: 26, along: 6, arc: [-1.35, 1.15] }));
-  b.add('trim', loft(b, 'x', outer.slice(1, -1).map(([x, z, y, d, h, n]) => [x, z, y, d + 0.0006, h + 0.0006, n]), { around: 4, along: 6, arc: [0.98, 1.06] }), { color: 0xe4e8ea, rough: 0.2 });
+  b.add('paint', loft(b, 'x', outer, { around: 30, along: 4, arc: [-1.35, 2.3], span: [-0.185, 0.185] }));
+  b.add('trim', loft(b, 'x', outer.map(([x, z, y, d, h, n]) => [x, z, y, d + 0.0008, h + 0.0008, n]), { around: 4, along: 4, arc: [2.24, 2.32], span: [-0.186, 0.186] }), { color: 0xe4e8ea, rough: 0.2 });
   // Headlight under the nose.
   b.add('trim', loft(b, 'x', [[-0.1, 0.565, 1.005, 0.02, 0.012, 2.4], [-0.07, 0.6, 1.0, 0.024, 0.024, 2.4], [0, 0.612, 0.997, 0.026, 0.03, 2.4], [0.07, 0.6, 1.0, 0.024, 0.024, 2.4], [0.1, 0.565, 1.005, 0.02, 0.012, 2.4]], { around: 24 }), LOOK.headlamp);
 
@@ -35,6 +35,8 @@ export function build(kit, rig, eye) {
     bolt(b, facing([s * 0.115, 1.0405, 0.465], [0, 0.62, -0.78]), 0.0045, LOOK.black);
     b.add('trim', b.tube(steps(-0.9, 0.9, 6).map((t) => [s * 0.152, 1.0165 + Math.sin(t + 0.6) * 0.037, 0.495 - Math.cos(t + 0.6) * 0.051]), 0.0011, 4), LOOK.gap);
   }
+  // Air slots either side of the middle.
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) b.add('trim', b.box([0.026 - i * 0.004, 0.0032, 0.006], [s * (0.074 + i * 0.002), 1.022 - i * 0.0085, 0.4585 + i * 0.0002], [0.1, 0, 0], 0.001), LOOK.gap);
   mark(b, 'tyre', 0.05, facing([0, 1.0195, 0.4532], [0, 0.12, -1]));
 
   addMirrors(b, rig, eye, [[0.212, 1.03, 0.485], [0.222, 1.075, 0.497], [0.29, 1.135, 0.535]]);
@@ -65,14 +67,14 @@ function buildBody(b, rig) {
     b.add('paint', patch(wing, steps(0, 1, b.n(18)), steps(0, 1, b.n(12)), { from: [0, 0.6, 0.35] }));
     const inner = (u, v) => { const p = wing(u, v); return [p[0] - s * 0.006, p[1], p[2] - 0.006]; };
     b.add('trim', patch(inner, steps(0, 1, b.n(14)), steps(0, 1, b.n(10)), { from: [0, 0.6, 0.35], inside: true }), LOOK.plastic);
-    b.add('trim', loft(b, 'x', [[0.09, 0.665, 0.79, 0.012, 0.008, 2.2], [0.12, 0.64, 0.79, 0.022, 0.016, 2.4], [0.155, 0.6, 0.795, 0.01, 0.01, 2.2]], { around: 18 }).scale(s, 1, 1), LOOK.amber);
   }
+  b.both('trim', loft(b, 'x', [[0.09, 0.665, 0.79, 0.012, 0.008, 2.2], [0.12, 0.64, 0.79, 0.022, 0.016, 2.4], [0.155, 0.6, 0.795, 0.01, 0.01, 2.2]], { around: 18 }), LOOK.amber);
   // Spine between the knees, black on top with painted flanks, a key and a fuel lid.
   const spine = [[-0.05, 0, 0.735, 0.085, 0.07, 3], [0.1, 0, 0.72, 0.075, 0.095, 3], [0.26, 0, 0.74, 0.07, 0.125, 3], [0.4, 0, 0.79, 0.078, 0.125, 3], [0.48, 0, 0.82, 0.075, 0.1, 2.8], [0.515, 0, 0.83, 0.045, 0.06, 2.6]];
   b.add('trim', loft(b, 'z', spine, { around: 36, along: 6 }), LOOK.plastic);
   for (const s of [1, -1]) {
-    const wider = spine.slice(0, -1).map(([z, x, y, w, h, n]) => [z, x, y, w + 0.006, h, n]);
-    b.add('paint', loft(b, 'z', wider, { around: 14, along: 6, arc: s > 0 ? [-0.7, 0.75] : [Math.PI - 0.75, Math.PI + 0.7] }));
+    const wider = spine.map(([z, x, y, w, h, n]) => [z, x, y, w + 0.006, h, n]);
+    b.add('paint', loft(b, 'z', wider, { around: 14, along: 5, arc: s > 0 ? [-0.7, 0.75] : [Math.PI - 0.75, Math.PI + 0.7], span: [-0.05, 0.47] }));
     mark(b, 'dagit', 0.13, facing([s * 0.0835, 0.755, 0.27], [s, 0.1, 0], V(0, 1, 0.25)));
   }
   const key = facing([0.0, 0.903, 0.4], [0, 0.86, -0.5]);

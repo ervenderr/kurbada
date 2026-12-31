@@ -10,7 +10,7 @@ const AIR = {
   haze: [0.70, 0.83, 0.95], // horizon away from the sun
   glow: [1.35, 1.22, 1.0], // horizon under the sun
   zenith: [0.10, 0.235, 0.56],
-  shade: [0.30, 0.46, 0.68], // thin air in front of a near ridge
+  shade: [0.24, 0.40, 0.62], // thin air in front of a near ridge
   spread: [0.75, 1.0, 1.5], // blue is scattered over the shortest distance
 };
 
@@ -57,19 +57,19 @@ const fragmentShader = `
     return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
                mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
   }
-  const float LOW = 1300.0, HIGH = 2500.0;
+  const float LOW = 1500.0, HIGH = 2350.0;
   // Fair-weather heaps: flat bases, rounded tops, clear gaps.
   float density(vec3 p, int octaves) {
     float h = (p.y - LOW) / (HIGH - LOW);
     if (h < 0.0 || h > 1.0) return 0.0;
-    float region = noise(vec3(p.xz * 0.00022 + 7.3, 1.0)) * 0.65 + noise(vec3(p.xz * 0.0007, 4.0)) * 0.35;
-    float body = smoothstep(0.47, 0.72, region);
+    float region = noise(vec3(p.xz * 0.00034 + 3.3, 1.0)) * 0.6 + noise(vec3(p.xz * 0.0011, 4.0)) * 0.4;
+    float body = smoothstep(0.5, 0.78, region);
     if (body <= 0.0) return 0.0;
     float n = 0.0, a = 0.5;
-    vec3 q = p * 0.0016;
-    for (int i = 0; i < octaves; i++) { n += a * noise(q); q = q * 2.17 + 3.1; a *= 0.5; }
+    vec3 q = p * 0.0031;
+    for (int i = 0; i < octaves; i++) { n += a * noise(q); q = q * 2.17 + 3.1; a *= 0.56; }
     float shape = body * smoothstep(0.0, 0.07, h) * (1.0 - smoothstep(body * 0.75, body * 0.75 + 0.3, h));
-    return clamp((n - 1.0 + shape * 0.86) * 5.0, 0.0, 1.0);
+    return clamp((n - 1.1 + shape * 0.92) * 3.2, 0.0, 1.0);
   }
   void main() {
     vec3 dir = normalize(vRay);
@@ -87,7 +87,7 @@ const fragmentShader = `
     sky += vec3(1.0, 0.93, 0.8) * disc * (60.0 * smoothstep(0.99994, 0.99998, toSun) + 2.5 * pow(toSun, 900.0));
     if (dir.y > 0.035) {
       float near = LOW / dir.y, far = HIGH / dir.y;
-      const int STEPS = 56;
+      const int STEPS = 72;
       float stride = (far - near) / float(STEPS);
       float t = near + stride * hash(dir * 917.0);
       float through = 1.0;
@@ -98,10 +98,10 @@ const fragmentShader = `
         float d = density(p, 6);
         if (d <= 0.0) continue;
         float above = density(p + SUN * 90.0, 4) * 90.0 + density(p + SUN * 240.0, 3) * 170.0 + density(p + SUN * 520.0, 3) * 280.0;
-        float sun = exp(-above * 0.0085) * 0.85 + 0.15 * exp(-above * 0.002);
+        float sun = exp(-above * 0.0062) * 0.6 + exp(-above * 0.0016) * 0.4;
         float h = (p.y - LOW) / (HIGH - LOW);
-        vec3 lit = vec3(1.0, 0.95, 0.87) * 1.75 * sun * phase + vec3(0.42, 0.52, 0.66) * (0.55 + 0.6 * h);
-        float gone = 1.0 - exp(-d * min(stride, 120.0) * 0.022);
+        vec3 lit = vec3(1.0, 0.95, 0.87) * 1.55 * sun * phase + vec3(0.42, 0.50, 0.62) * (0.45 + 0.65 * h);
+        float gone = 1.0 - exp(-d * min(stride, 120.0) * 0.016);
         light += through * gone * lit;
         through *= 1.0 - gone;
       }

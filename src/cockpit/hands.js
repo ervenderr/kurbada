@@ -49,7 +49,7 @@ function restyle(geometry, styleAt) {
 }
 
 export function addHand(b, color) {
-  const size = b.full ? 0.0025 : 0.007;
+  const size = b.full ? 0.0034 : 0.007;
   const distance = handDistance();
   const bounds = [[-0.082, -0.05, -0.137], [0.056, 0.062, 0.096]];
   const accent = tint(LOOK.cloth, color);
@@ -59,11 +59,11 @@ export function addHand(b, color) {
   if (b.full) {
     // Raised pieces: a moulded knuckle guard and a pad on each finger.
     const guard = pad([-0.001, 0.045, -0.008], [0.047, 0.016, 0.0135], 0.006, -0.12);
-    b.add('trim', skin((x, y, z) => Math.max(distance(x, y, z) - 0.0036, guard(x, y, z)), [[-0.056, 0.026, -0.03], [0.052, 0.064, 0.014]], 0.0021), LOOK.black);
+    b.add('trim', skin((x, y, z) => Math.max(distance(x, y, z) - 0.0036, guard(x, y, z)), [[-0.056, 0.026, -0.03], [0.052, 0.064, 0.014]], 0.0026), LOOK.black);
     FINGERS.forEach((x, i) => {
       const f = finger(x, i, i < 2);
       const region = pad([x - 0.001, 0.044, i < 2 ? 0.029 : 0.023], [0.0072, 0.012, 0.0085], 0.003, 0.15);
-      b.add('trim', skin((a, c, d) => Math.max(f(a, c, d) - 0.0019, region(a, c, d)), [[x - 0.013, 0.026, 0.008], [x + 0.013, 0.058, 0.044]], 0.0018), LOOK.rubber);
+      b.add('trim', skin((a, c, d) => Math.max(f(a, c, d) - 0.0019, region(a, c, d)), [[x - 0.013, 0.026, 0.008], [x + 0.013, 0.058, 0.044]], 0.0023), LOOK.rubber);
     });
   }
   // Cuff with a pull strap, over the end of the sleeve.
@@ -98,8 +98,8 @@ export const wrist = new THREE.Vector3(...WRIST);
 export function addSleeve(b, color) {
   const fn = (t, v) => {
     const crease = 0.0032 * Math.sin(t * 34 + Math.sin(v + 0.6) * 1.7) * smoothstep(t, 0.02, 0.2) + 0.002 * Math.sin(t * 71 + Math.cos(v * 2) * 2.3);
-    const r = lerp(0.036, 0.062, t ** 0.8) + crease * (0.65 + 0.35 * Math.sin(v * 2 + t * 5));
-    return [Math.cos(v) * r * 1.06, Math.sin(v) * r * 0.94 - 0.008 * Math.sin(t * Math.PI), 0.03 - t * (SLEEVE + 0.03)];
+    const r = lerp(0.033, 0.062, t ** 0.7) + crease * (0.65 + 0.35 * Math.sin(v * 2 + t * 5));
+    return [Math.cos(v) * r * 1.06, Math.sin(v) * r * 0.94 - 0.008 * Math.sin(t * Math.PI), -0.022 - t * (SLEEVE - 0.022)];
   };
   b.add('trim', patch(fn, steps(0, 1, b.n(56)), steps(0, Math.PI * 2, b.n(32)), { from: fn(0.5, 0).map((c, i) => (i ? c : 0)) }), tint(LOOK.cloth, color));
   // Reflective piping along the outside.
@@ -110,22 +110,32 @@ export function addSleeve(b, color) {
   b.add('trim', patch(pipe, steps(0.1, 1, b.n(40)), [-1, 1], { from: [0, 0, -SLEEVE / 2] }), { color: 0xa9aeb0, rough: 0.35, metal: 0.4 });
 }
 
-// The whole rider for the view from outside and for the shadow on the road. Joints come from the bike's rig.
-export function addRider(b, rig, seat, elbow) {
+// The rider without the head, which would block the view from inside it. Joints come from the bike's rig.
+export function addRider(b, rig, seat, elbow, wristAt = null) {
   const both = (f) => { const [p, q] = [f(1), f(-1)]; return (x, y, z) => Math.min(p(x, y, z), q(x, y, z)); };
   const side = ([x, y, z], s) => [x * s, y, z];
-  const head = [0, seat - 0.02, -0.1];
-  const neck = [0, seat - 0.19, -0.14];
   const shoulder = [0.185, seat - 0.27, -0.14];
   const [, hipY, hipZ] = rig.hip;
-  const torso = blend(0.1, limb([0, hipY + 0.05, hipZ], [0, seat - 0.38, -0.15], 0.135, 0.15), both((s) => limb([0, seat - 0.3, -0.15], side(shoulder, s), 0.1, 0.075)), both((s) => limb(side(shoulder, s), side(elbow, s), 0.072, 0.056)), limb([0, seat - 0.32, -0.14], neck, 0.09, 0.07));
+  const torso = blend(0.12, both((s) => limb([0.045 * s, hipY + 0.04, hipZ + 0.01], [0.06 * s, seat - 0.36, -0.15], 0.125, 0.125)), both((s) => limb([0, seat - 0.3, -0.15], side(shoulder, s), 0.1, 0.075)), both((s) => limb(side(shoulder, s), side(elbow, s), 0.072, 0.056)));
   const legs = blend(0.05, both((s) => limb(side(rig.hip, s), side(rig.knee, s), 0.098, 0.072)), both((s) => limb(side(rig.knee, s), side(rig.foot, s), 0.07, 0.047)));
   const shoes = both((s) => blend(0.03, limb([rig.foot[0] * s, rig.foot[1] + 0.05, rig.foot[2]], side(rig.foot, s), 0.052, 0.045), limb(side(rig.foot, s), side(rig.toe, s), 0.045, 0.04)));
+  if (wristAt) {
+    const { x, y, z } = rig.grip;
+    const cell = b.full ? 0.011 : 0.022;
+    b.add('trim', skin(both((s) => limb(side(elbow, s), side(wristAt, s), 0.056, 0.041)), [[-0.62, y - 0.25, -0.15], [0.62, y + 0.12, z + 0.05]], cell), tint(LOOK.cloth, rig.jacket));
+    b.add('trim', skin(both((s) => blend(0.03, limb(side(wristAt, s), [x * s, y + 0.03, z], 0.036, 0.034), limb([(x - 0.035) * s, y + 0.004, z + 0.026], [(x + 0.03) * s, y, z + 0.018], 0.026))), [[-0.5, y - 0.09, z - 0.2], [0.5, y + 0.1, z + 0.1]], cell * 0.7), LOOK.leather);
+  }
   const cell = b.full ? 0.017 : 0.032;
   const box = [[-0.62, 0.15, -0.5], [0.62, seat + 0.2, 0.62]];
   b.add('trim', skin(torso, [[-0.62, hipY - 0.15, -0.42], [0.62, seat - 0.05, 0.3]], cell), tint(LOOK.cloth, rig.jacket));
   b.add('trim', skin(legs, box, cell), tint(LOOK.cloth, 0x1d2530));
   b.add('trim', skin(shoes, [[-0.32, 0.12, -0.25], [0.32, 0.5, 0.6]], cell * 0.8), LOOK.leather);
+}
+
+export function addHead(b, rig, seat) {
+  const cell = b.full ? 0.017 : 0.032;
+  const head = [0, seat - 0.02, -0.1];
+  b.add('trim', skin(limb([0, seat - 0.32, -0.15], [0, seat - 0.15, -0.13], 0.085, 0.068), [[-0.12, seat - 0.44, -0.27], [0.12, seat - 0.04, -0.02]], cell), tint(LOOK.cloth, rig.jacket));
   // Helmet: a shell with a dark visor and a chin bar.
   const shell = (x, y, z) => blend(0.05, limb([0, head[1] + 0.015, head[2] - 0.015], [0, head[1] + 0.01, head[2] + 0.02], 0.137, 0.128), limb([0, head[1] - 0.075, head[2] + 0.005], [0, head[1] - 0.08, head[2] + 0.07], 0.098, 0.075))(x, y, z);
   const opening = pad([0, head[1] + 0.012, head[2] + 0.14], [0.125, 0.05, 0.1], 0.03);

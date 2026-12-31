@@ -12,7 +12,7 @@ const Y = new THREE.Vector3(0, 1, 0);
 
 export function createHelmet({ route, settings, baseFov }) {
   const pose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), fov: baseFov };
-  const state = { turnA: 0, turn: 0, lean: 0, pitch: 0, accel: 0, sway: 0, nod: 0, fov: baseFov, fall: 0, side: 1, yaw: 0, chaseYaw: 0, chaseLean: 0, chaseY: 0, lookYaw: 0, lookPitch: 0, idle: 9, clock: 0, rough: 0 };
+  const state = { turnA: 0, turn: 0, lean: 0, pitch: 0, accel: 0, sway: 0, nod: 0, fov: baseFov, fallA: 0, fall: 0, side: 1, yaw: 0, chaseYaw: 0, chaseLean: 0, chaseY: 0, lookYaw: 0, lookPitch: 0, idle: 9, clock: 0, rough: 0 };
   const last = new THREE.Vector3(NaN, 0, 0);
   const aim = {};
   const e = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -55,13 +55,10 @@ export function createHelmet({ route, settings, baseFov }) {
     const to = (key, value, rate) => { state[key] = snap ? value : damp(state[key], value, rate, dt); };
     const riding = bike.state !== 'fallen';
     if (riding && fallen) snap = true;
-    if (!riding && !fallen) {
-      state.side = Math.sign(view.lean) || 1;
-      state.yaw = view.yaw;
-    }
+    if (!riding && !fallen) state.side = Math.sign(view.lean) || 1; // state.yaw stays at the last riding value
     fallen = !riding;
     const moving = riding && !bike.footDown;
-    // Twice damped, so the head starts and stops turning smoothly.
+    // Twice damped, so the head starts and stops turning smoothly. The fall is too.
     to('turnA', moving ? bendAngle(bike) : 0, CAMERA.turnRate * 1.8);
     to('turn', state.turnA, CAMERA.turnRate * 1.8);
     to('lean', riding ? view.lean : clamp(view.lean, -0.5, 0.5), CAMERA.rollRate);
@@ -69,7 +66,8 @@ export function createHelmet({ route, settings, baseFov }) {
     to('sway', clamp(-state.accel * CAMERA.sway, -CAMERA.swayLimit, CAMERA.swayLimit), CAMERA.swayRate);
     to('nod', clamp(state.accel, -9, 9) * CAMERA.nod, CAMERA.swayRate);
     to('fov', baseFov + CAMERA.widen * Math.min(1.2, (bike.speed / 40) ** 1.5), 2);
-    to('fall', riding ? 0 : 1, CAMERA.fall.rate);
+    to('fallA', riding ? 0 : 1, CAMERA.fall.rate);
+    to('fall', state.fallA, CAMERA.fall.rate);
     to('rough', moving ? Math.min(1, bike.speed / 35) : 0, 3);
     if (riding) state.yaw = view.yaw;
     state.chaseYaw = snap ? view.yaw : view.yaw + wrap(state.chaseYaw - view.yaw) * Math.exp(-CHASE.rate * dt);

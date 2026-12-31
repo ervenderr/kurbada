@@ -17,10 +17,10 @@ export const CAMERA = {
   shake: 0.0011, // metres at full speed
   widen: 7, // degrees of extra view at 40 m/s
   look: { mouse: 0.0022, pad: 1.5, yaw: 1.7, up: 0.6, down: 0.85, hold: 0.7, back: 3.5 },
-  fall: { height: 0.42, roll: 1.0, pitch: -0.1, rate: 3.2 },
+  fall: { height: 0.42, roll: 1.0, pitch: -0.1, rate: 5 },
   jump: 6, // metres between two frames that mean a restart, not riding
 };
-export const CHASE = { back: 4.3, up: 1.95, ahead: 5, rate: 5, lean: 0.12 };
+export const CHASE = { back: 3.3, up: 1.75, ahead: 5, rate: 5, lean: 0.12 };
 
 export const MIRRORS = { width: 320, height: 208, rate: 24, fov: 26, far: 900 }; // rate is pictures per second for each mirror
 export const SELF_SHADOW = { size: 1024, half: 0.85, softness: 1.3 };
@@ -36,17 +36,17 @@ export const RIGS = {
     mirror: { at: [0.375, 1.19, 0.52], size: [0.066, 0.043], shape: 2.6 },
     hip: [0.1, 0.86, -0.17], knee: [0.17, 0.76, 0.27], foot: [0.13, 0.34, 0.26], toe: [0.14, 0.33, 0.43],
     rpm: { idle: 1600, red: 8500, max: 9500 },
-    paint: 0x8d1f1c, glove: 0x3a3d40, jacket: 0x2b3440,
+    paint: 0x8d1f1c, glove: 0x85898c, jacket: 0x4a5560,
   },
   underbone: {
     grip: { x: 0.297, y: 1.0, z: 0.42, sweep: 0.26, drop: 0.1 },
     steer: { y: 0.98, z: 0.515, rake: 0.45 },
     wheels: { radius: 0.29, front: 0.88, rear: -0.41, frontWidth: 0.09, rearWidth: 0.12, rim: 0.222, style: 'alloy' },
-    lever: { left: 0x1b1c1e, right: 0x1b1c1e },
+    lever: { left: 0xaab0b4, right: 0xaab0b4 },
     mirror: { at: [0.365, 1.185, 0.53], size: [0.068, 0.042], shape: 3.4 },
     hip: [0.1, 0.87, -0.2], knee: [0.2, 0.68, 0.2], foot: [0.19, 0.3, 0.0], toe: [0.2, 0.28, 0.18],
     rpm: { idle: 1500, red: 10500, max: 12000 },
-    paint: 0x15428f, glove: 0x1d4c9c, jacket: 0x24262a,
+    paint: 0x15428f, glove: 0x1d4c9c, jacket: 0x4a4d52,
   },
   big: {
     grip: { x: 0.345, y: 1.06, z: 0.44, sweep: 0.24, drop: 0.07 },
@@ -56,6 +56,6 @@ export const RIGS = {
     mirror: { at: [0.405, 1.235, 0.55], size: [0.052, 0.052], shape: 2 },
     hip: [0.12, 0.9, -0.22], knee: [0.23, 0.72, 0.2], foot: [0.21, 0.36, -0.1], toe: [0.22, 0.33, 0.08],
     rpm: { idle: 1300, red: 9500, max: 11000 },
-    paint: 0x1f4a37, glove: 0x6b4a2c, jacket: 0x33291f,
+    paint: 0x1f4a37, glove: 0x6b4a2c, jacket: 0x5c4630,
   },
 };

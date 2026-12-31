@@ -9,7 +9,7 @@ import * as big from './big.js';
 import * as scooter from './scooter.js';
 import * as underbone from './underbone.js';
 import { dialFaces, markSheet, needleAngle } from './gauges.js';
-import { SLEEVE, addHand, addRider, addSleeve, addSqueeze, mirroredHand, wrist } from './hands.js';
+import { SLEEVE, addHand, addHead, addRider, addSleeve, addSqueeze, mirroredHand, wrist } from './hands.js';
 import { LOOK, glassMaterial, paintMaterial, printMaterial, screenMaterial, trimMaterial } from './materials.js';
 import { createKit, gripFrame, leverPivot, mirrorFrame, mirrorGlass, mirrorPlace } from './parts.js';
 
@@ -42,13 +42,20 @@ const kitOf = (kind, full) => once(`${kind}:${full}`, () => {
   const kit = createKit(full);
   MAKES[kind].build(kit, RIGS[kind], eyeOf(kind));
   const { wheels } = RIGS[kind];
-  const wheel = (width) => single(full, (b) => addWheel(b, { radius: wheels.radius, width, rim: wheels.rim, style: wheels.style }));
+  // The shared wheel has one good side, so a second half faces the other way.
+  const wheel = (width) => {
+    const half = single(full, (b) => addWheel(b, { radius: wheels.radius, width, rim: wheels.rim, style: wheels.style }));
+    return mergeGeometries([half, mirrored(half)]);
+  };
   return {
     body: kit.body.build(), steer: kit.steer.build(), clutch: kit.clutch.build()[0].geometry, brake: mirrored(kit.brake.build()[0].geometry), throttle: kit.throttle.build()[0].geometry,
     front: wheel(wheels.frontWidth), rear: wheel(wheels.rearWidth),
   };
 });
-const riderOf = (kind, full) => once(`rider:${kind}:${full}`, () => single(full, (b) => addRider(b, RIGS[kind], BIKES[kind].seat, elbowOf(RIGS[kind]).toArray())));
+// `arms` adds plain forearms and fists, for riders without the detailed hands.
+const riderOf = (kind, full, arms = null) => once(`rider:${kind}:${full}:${!!arms}`, () => single(full, (b) => addRider(b, RIGS[kind], BIKES[kind].seat, elbowOf(RIGS[kind]).toArray(), arms)));
+const headOf = (kind, full) => once(`head:${kind}:${full}`, () => single(full, (b) => addHead(b, RIGS[kind], BIKES[kind].seat)));
+const wristOf = (rig) => wrist.clone().applyMatrix4(gripFrame(rig)).toArray();
 
 function mesh(parent, geometry, material) {
   const m = new THREE.Mesh(geometry, material);
@@ -130,7 +137,8 @@ export function buildCockpit(kind) {
   fixed.add(screenHolder);
 
   const rider = mesh(group, riderOf(kind, true), trim);
-  return { kind, rig, group, steer, wheels, sides, glass, needles, screen: { holder: screenHolder, size: screen.size }, rider, axis: new THREE.Vector3(0, Math.cos(rig.steer.rake), -Math.sin(rig.steer.rake)) };
+  const head = mesh(group, headOf(kind, true), trim); // left out of the rider's own view
+  return { kind, rig, group, steer, wheels, sides, glass, needles, screen: { holder: screenHolder, size: screen.size }, rider, head, axis: new THREE.Vector3(0, Math.cos(rig.steer.rake), -Math.sin(rig.steer.rake)) };
 }
 
 const COLOURS = { scooter: [0x8d1f1c, 0xd9d4c4, 0x2f6f76], underbone: [0x15428f, 0xa81c18, 0x1c1d20], big: [0x1f4a37, 0x6e1a16, 0x23262b] };
@@ -152,8 +160,8 @@ export function buildBike(kind, { rider = false, colour = 0, full = false } = {}
   });
   const group = new THREE.Group();
   const color = COLOURS[kind][colour % COLOURS[kind].length];
-  for (const { layer, geometry } of layers) mesh(group, geometry, once(`parked:${layer}:${color}`, () => simple(layer, color)));
-  if (rider) mesh(group, riderOf(kind, full), once('parked:trim:', () => simple('trim')));
+  for (const { layer, geometry } of layers) mesh(group, geometry, once(`parked:${layer}:${layer === 'paint' ? color : ''}`, () => simple(layer, color)));
+  if (rider) for (const g of [riderOf(kind, full, wristOf(rig)), headOf(kind, full)]) mesh(group, g, once('parked:trim:', () => simple('trim')));
   return group;
 }
 // Same look without the close-up grain and self-shadows.
