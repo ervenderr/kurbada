@@ -1,6 +1,6 @@
 // Start, pause and finish screens over the live scene. Works by mouse, keyboard and gamepad.
 import { BIKES, START } from '../bike/config.js';
-import { TITLE } from './config.js';
+import { BIKE_CARDS, TITLE } from './config.js';
 import { BIKE_ART } from './bike-art.js';
 import { createPadMenu } from './pad-menu.js';
 import { finishOf, showDuration, showMinutes } from './nav.js';
@@ -15,20 +15,16 @@ const SPECS = [
   { label: 'Top speed', unit: 'km/h', of: (b) => kmh(b.topSpeed) },
   { label: '0 to 60', unit: 's', of: (b) => b.to60 },
   { label: 'Weight', unit: 'kg', of: (b) => b.mass },
+  { label: 'Power', unit: 'hp', of: (b, kind) => BIKE_CARDS[kind].power },
   { label: 'Engine', unit: 'cc', of: (b) => b.cc },
 ];
-const NOTES = {
-  scooter: 'Automatic and light. Runs out of breath on the climbs.',
-  underbone: 'Five gears. Quick between bends and easy to place.',
-  big: 'Six gears and far more pull. Heavier to turn in.',
-};
-
 function bikeCard([kind, bike]) {
   const rows = SPECS.map(({ label, unit, of }) => {
-    const most = Math.max(...Object.values(BIKES).map(of));
-    return `<div><dt>${label}</dt><dd><i style="width:${(of(bike) / most) * 100}%"></i></dd><dd>${of(bike)} ${unit}</dd></div>`;
+    const most = Math.max(...Object.entries(BIKES).map(([id, b]) => of(b, id)));
+    const value = of(bike, kind);
+    return `<div><dt>${label}</dt><dd><i style="width:${(value / most) * 100}%"></i></dd><dd>${value} ${unit}</dd></div>`;
   }).join('');
-  return `<label class="bike"><input type="radio" name="bike" value="${kind}" />${BIKE_ART[kind]}<b>${bike.name}</b><span>${NOTES[kind]}</span><dl>${rows}</dl></label>`;
+  return `<label class="bike"><input type="radio" name="bike" value="${kind}" />${BIKE_ART[kind]}<b>${bike.name}</b><span>${BIKE_CARDS[kind].note}</span><dl>${rows}</dl></label>`;
 }
 
 export function createMenu({ ctx, trip, pace, manoeuvres }) {

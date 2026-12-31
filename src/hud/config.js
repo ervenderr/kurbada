@@ -2,6 +2,14 @@ import { ROUTE } from '../config.js';
 
 export const TITLE = 'Kurbada'; // Filipino for a bend in the road
 
+// What the menu adds to the bikes' own specs in src/bike/config.js. hp as published for the Philippine models, except the
+// Dominar: sources give 35 or 40 PS, and this is the higher one.
+export const BIKE_CARDS = {
+  scooter: { power: 11.5, note: 'Automatic, light and soft-spoken. Runs out of breath on the climbs.' },
+  underbone: { power: 18.2, note: 'Six quick gears and an engine that lives near 10,000 rpm.' },
+  big: { power: 39.5, note: 'One big cylinder, six gears and far more pull. Heavier to turn in.' },
+};
+
 export const PACE = {
   limit: ROUTE.speedLimit,
   sideGrip: 4, // m/s² of cornering the ETA expects
