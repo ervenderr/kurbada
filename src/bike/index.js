@@ -176,10 +176,10 @@ export function create(ctx) {
   }
 
   // Walking pace against a vehicle or a post only holds the bike back. Returns whether it was more than that.
-  function knock(other, dt) {
+  function knock(other, dt, room = 0) {
     const { speed, yaw, depth, closing } = meeting(bike, other);
-    if (speed > TOUCH.nudge || depth > TOUCH.half.x) return true; // the depth: squeezed against a rail
-    move(yaw, depth);
+    if (speed > TOUCH.nudge || depth > TOUCH.half.x) return depth > 0; // the depth: squeezed against a rail
+    move(yaw, depth + room);
     if (closing > 0) {
       bike.speed = Math.max(0, bike.speed + closing * Math.cos(yaw - bike.yaw));
       bike.yaw -= input.steer * TOUCH.walkRound * dt; // there is no reverse gear, so he can always get round it
@@ -263,8 +263,9 @@ export function create(ctx) {
     const hit = bike.speed;
     const into = meetBarrier(bike.yaw, was);
     if (into !== null) scrape(into, dt);
-    const vehicle = touchedVehicle(bike, ctx.traffic?.list);
-    const struck = vehicle && knock(vehicle, dt);
+    const vehicles = ctx.traffic?.list;
+    const vehicle = touchedVehicle(bike, vehicles) ?? touchedVehicle(bike, vehicles, TOUCH.room);
+    const struck = vehicle && knock(vehicle, dt, TOUCH.room);
     const post = !struck && touchedPost(bike, ctx.roadside?.posts);
     const crashed = post && knock(post, dt);
     suspend(accel, dt);

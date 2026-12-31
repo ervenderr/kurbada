@@ -52,7 +52,7 @@ test('touching a standing car at walking pace stops the bike, it does not throw 
     nudge(rig, kmh);
     assert.deepEqual(rig.falls, [], `${kmh} km/h`);
     const gap = sedan.s - rig.bike.s - 2.15 - TOUCH.half.z;
-    assert.ok(Math.abs(gap) < 0.05, `${kmh} km/h: ${gap.toFixed(2)} m from the bumper`);
+    assert.ok(Math.abs(gap - TOUCH.room) < 0.05, `${kmh} km/h: ${gap.toFixed(2)} m from the bumper`);
     assert.ok(rig.bike.speed < 0.3 && Math.abs(rig.bike.offset - 1.75) < 0.1);
   }
 });
@@ -117,9 +117,15 @@ test('crossing the drain takes the bike down and up again, not from one height t
   const real = realRoute();
   for (const speed of [4, 9, 14, 20]) {
     for (const state of ['riding', 'fallen']) {
-      const { bike, step } = mount('underbone', real);
+      const { ctx, bike, step } = mount('underbone', real);
       bike.reset(2690, -4.9);
-      Object.assign(bike, { speed, state, yaw: bike.yaw + 0.7 });
+      Object.assign(bike, { speed, yaw: bike.yaw + 0.7 });
+      if (state === 'fallen') {
+        ctx.traffic = { list: [{ position: { ...bike.position }, yaw: bike.yaw, speed: 0, half: { x: 0.5, z: 0.5 } }] };
+        step();
+        ctx.traffic.list = [];
+      }
+      assert.equal(bike.state, state);
       let deepest = 0;
       for (let i = 0; i < 90 && Math.abs(bike.offset) < 7.5; i++) {
         const { y } = bike.position;

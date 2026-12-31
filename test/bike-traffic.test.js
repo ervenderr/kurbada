@@ -55,3 +55,32 @@ for (const kind of Object.keys(BIKES)) {
     assert.ok(bike.s - s > 2500, `only rode ${(bike.s - s).toFixed(0)} m`);
   });
 }
+
+// The traffic stops a vehicle dead when it finds the bike right against it, so leaning on one must never look like that.
+test('rolling up to a moving truck at walking pace is no fall and does not stop the truck', () => {
+  for (const kind of Object.keys(BIKES)) {
+    const { ctx, bike, falls, run, input } = mount(kind, route);
+    ctx.trafficSeed = 1;
+    const traffic = createTraffic(ctx);
+    const { sim, clear } = ctx.traffic;
+    bike.reset(1500);
+    traffic.fixedUpdate(STEP.dt); // a jump fills the road again, so the truck comes after it
+    clear(bike.s, 1e5);
+    const truck = sim.add({ kind: 'truck', s: 1506, dir: 1, speed: 6, want: 6, lane: 1.75, force: true });
+    bike.speed = 7;
+    let slowest = Infinity;
+    let nearest = Infinity;
+    const drive = createAutopilot({ route });
+    run(20, () => {
+      drive(bike, input); // steers, but does not see the truck
+      traffic.fixedUpdate(STEP.dt);
+      nearest = Math.min(nearest, truck.s - bike.s - truck.half.z - TOUCH.half.z);
+      slowest = Math.min(slowest, truck.speed);
+      return { throttle: bike.speed < truck.speed + 0.8 ? 0.6 : 0, brake: 0 };
+    });
+    assert.ok(ctx.traffic.list.includes(truck));
+    assert.deepEqual(falls, [], kind);
+    assert.ok(nearest < 0.25, `${kind} only came within ${nearest.toFixed(2)} m`);
+    assert.ok(slowest > 2, `${kind}: the truck slowed to ${slowest.toFixed(1)} m/s`);
+  }
+});

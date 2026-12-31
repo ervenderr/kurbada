@@ -4,24 +4,25 @@ import { FALL, START, TOUCH } from './config.js';
 const { half } = TOUCH;
 
 // Two upright boxes seen from above overlap unless some side of one separates them.
-export function overlaps(ax, az, ayaw, a, bx, bz, byaw, b) {
+// `room` counts that many metres apart as overlapping.
+export function overlaps(ax, az, ayaw, a, bx, bz, byaw, b, room = 0) {
   const dx = bx - ax;
   const dz = bz - az;
   const cos = Math.abs(Math.cos(ayaw - byaw));
   const sin = Math.abs(Math.sin(ayaw - byaw));
   const along = (yaw) => Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw));
   const across = (yaw) => Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw));
-  return along(ayaw) < a.z + b.z * cos + b.x * sin && across(ayaw) < a.x + b.x * cos + b.z * sin
-    && along(byaw) < b.z + a.z * cos + a.x * sin && across(byaw) < b.x + a.x * cos + a.z * sin;
+  return along(ayaw) < a.z + b.z * cos + b.x * sin + room && across(ayaw) < a.x + b.x * cos + b.z * sin + room
+    && along(byaw) < b.z + a.z * cos + a.x * sin + room && across(byaw) < b.x + a.x * cos + a.z * sin + room;
 }
 
-export function touchedVehicle(bike, vehicles) {
+export function touchedVehicle(bike, vehicles, room = 0) {
   if (!vehicles) return null;
   const { x, z } = bike.position;
   for (const v of vehicles) {
-    const reach = v.half.x + v.half.z + half.x + half.z;
+    const reach = v.half.x + v.half.z + half.x + half.z + room;
     if (Math.abs(v.position.x - x) > reach || Math.abs(v.position.z - z) > reach) continue;
-    if (overlaps(x, z, bike.yaw, half, v.position.x, v.position.z, v.yaw, v.half)) return v;
+    if (overlaps(x, z, bike.yaw, half, v.position.x, v.position.z, v.yaw, v.half, room)) return v;
   }
   return null;
 }
@@ -40,7 +41,7 @@ export function touchedPost(bike, posts) {
 }
 
 // How the bike meets something it touches: `speed` is how fast the two move against each other, `yaw` the shortest way
-// out, `depth` how far that is and `closing` how fast the bike moves the other way.
+// out, `depth` how far that is (negative when they are still apart) and `closing` how fast the bike moves the other way.
 export function meeting(bike, other) {
   const dx = bike.position.x - other.position.x;
   const dz = bike.position.z - other.position.z;
