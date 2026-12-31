@@ -64,6 +64,6 @@ export const RIGS = {
     mirror: { at: [0.405, 1.225, 0.55], size: [0.066, 0.042], shape: 3.2, skew: 0.24 },
     hip: [0.12, 0.9, -0.22], knee: [0.24, 0.72, 0.2], foot: [0.21, 0.36, -0.1], toe: [0.22, 0.33, 0.08],
     rpm: { idle: 1500, red: 9500, max: 11000 },
-    paint: 0x2b2d30, coat: 0.25, glove: 0x4b4d50, jacket: 0x33363a, // matte charcoal
+    paint: 0x54585d, coat: 0.35, glove: 0x4b4d50, jacket: 0x33363a, // matte charcoal
   },
 };

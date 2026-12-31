@@ -38,6 +38,16 @@ export function mark(b, name, width, frame) {
   b.add('decal', g.applyMatrix4(frame));
 }
 
+// A printed mark that follows a sheet, on both sides of the bike. Corners [u, v]: lower front, lower rear, upper rear, upper front.
+export function markOn(b, name, surface, corners) {
+  if (!b.full) return;
+  const [x, y, w, h] = MARKS[name].map((v) => v / 1024);
+  const g = inlay(b, surface, corners, 0.0045);
+  const { uv } = g.attributes;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, x + uv.getX(i) * w, 1 - y - h + uv.getY(i) * h);
+  b.both('decal', g);
+}
+
 export const bolt = (b, frame, r = 0.005, look = LOOK.steel) => {
   if (!b.full) return;
   b.add('trim', b.drum(r, 0.004, [0, 0, 0.002], 'z', 14, 0.88).applyMatrix4(frame), look);
@@ -144,7 +154,7 @@ export function mirrorPlace(rig, eye) {
   return facing(rig.mirror.at, toEye.multiplyScalar(0.55).add(V(0, 0, -0.45)).toArray());
 }
 // Sweeps a mirror's outer end up, head and glass alike.
-const skewed = (g, rig) => g.applyMatrix4(new THREE.Matrix4().makeShear(-rig.mirror.skew, 0, 0, 0, 0, 0));
+const skewed = (g, rig, side = 1) => g.applyMatrix4(new THREE.Matrix4().makeShear(-side * rig.mirror.skew, 0, 0, 0, 0, 0));
 export function addMirrors(b, rig, eye, stalk, look = LOOK.smooth) {
   const place = mirrorPlace(rig, eye);
   const { size: [w, h], shape: n } = rig.mirror;
@@ -158,7 +168,7 @@ export function addMirrors(b, rig, eye, stalk, look = LOOK.smooth) {
   b.both('trim', b.drum(0.0095, 0.015, stalk[0], 'y', 6), LOOK.black);
 }
 // The reflecting face, slightly bulged so its picture bends towards the edge. Mirrored left to right, as a mirror is.
-export function mirrorGlass(rig) {
+export function mirrorGlass(rig, side) {
   const { size: [w, h], shape: n } = rig.mirror;
   const g = new THREE.ShapeGeometry(new THREE.Shape(outline(w * 0.935, h * 0.93, n, 48).map(([x, y]) => new THREE.Vector2(x, y))));
   const { position, uv } = g.attributes;
@@ -166,7 +176,7 @@ export function mirrorGlass(rig) {
     const [x, y] = [position.getX(i) / w, position.getY(i) / h];
     uv.setXY(i, 0.5 - x * 0.5, 0.5 + y * 0.5);
   }
-  return skewed(g, rig).translate(0, 0, 0.0042);
+  return skewed(g, rig, side).translate(0, 0, 0.0042);
 }
 
 // Telescopic fork, from the top clamp to the front axle.

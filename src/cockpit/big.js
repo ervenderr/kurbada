@@ -2,9 +2,9 @@
 // screen, an upside-down fork, a split seat, twin upright tail lamps and a stubby muffler with two outlets. The makers do
 // not publish every size here, so wheelbase, tyres and all the lines of the body are estimates.
 import * as THREE from 'three';
-import { CLEAR, LOOK, V, addControls, addFork, addMirrors, bolt, brakeDisc, facing, hose, inlay, loft, mark, mudguard, panels, patch, plate, plateHolder, sheet, shock, steps, tint, turned } from './parts.js';
+import { CLEAR, LOOK, V, addControls, addFork, addMirrors, bolt, brakeDisc, facing, hose, inlay, loft, markOn, mudguard, panels, patch, plate, plateHolder, sheet, shock, steps, tint, turned } from './parts.js';
 
-const DARK = tint(LOOK.plastic, 0x1d1e20);
+const DARK = tint(LOOK.plastic, 0x2c2e31);
 const MAIN = facing([0, 1.108, 0.655], [0, 0.72, -0.69]);
 const TANK = facing([0, 1.006, 0.452], [0, 0.93, -0.37]);
 export const instruments = [{ frame: MAIN, size: [0.166, 0.07], part: [0.5, 1] }, { frame: TANK, size: [0.086, 0.0363], part: [0, 0.5], onTank: true }];
@@ -86,10 +86,17 @@ function buildBody(b, rig) {
   ]);
   b.both('paint', panels(b, tail, [0, 4], [0, 2], { along: 5 }));
   b.both('trim', inlay(b, tail, [[0.1, 1.3], [1.8, 1.35], [1.5, 2], [0, 2]], 0.003), DARK);
+  // Side cover between the seat, the frame and the engine.
+  const cover = sheet([
+    [[0.118, 0.75, 0.12], [0.135, 0.66, 0.11], [0.125, 0.58, 0.07]],
+    [[0.12, 0.7, -0.05], [0.142, 0.6, -0.06], [0.125, 0.5, -0.07]],
+    [[0.112, 0.67, -0.2], [0.13, 0.62, -0.19], [0.11, 0.55, -0.16]],
+  ]);
+  b.both('trim', panels(b, cover, [0, 2], [0, 2], { along: 4 }), DARK);
   b.add('trim', loft(b, 'z', [[-0.82, 0, 0.87, 0.035, 0.02, 3], [-0.5, 0, 0.8, 0.09, 0.04, 3], [0, 0, 0.71, 0.1, 0.06, 3]], { around: 18, along: 3 }), DARK);
   b.both('trim', b.box([0.014, 0.075, 0.03], [0.034, 0.875, -0.848], [0.25, 0, 0.12], 0.005), { ...LOOK.tail, glow: 1.2 });
   b.both('trim', b.tube([[0.12, 0.835, -0.46], [0.142, 0.87, -0.55], [0.122, 0.92, -0.71], [0.07, 0.935, -0.79]], 0.012, 10), LOOK.alloy);
-  b.add('trim', patch((u, v) => [v * (0.045 - 0.01 * u), 0.85 - u * 0.36, -0.77 - u * 0.12 + 0.015 * v * v], steps(0, 1, b.n(6)), steps(-1, 1, 4)), DARK);
+  b.add('trim', patch((u, v) => [v * (0.045 - 0.01 * u), 0.85 - u * 0.3, -0.77 - u * 0.1 + 0.015 * v * v], steps(0, 1, b.n(6)), steps(-1, 1, 4)), DARK);
   plateHolder(b, 0.61, -0.865);
   b.both('trim', b.tube([[0.03, 0.72, -0.82], [0.105, 0.725, -0.825]], 0.005, 6), LOOK.black);
   b.both('trim', b.box([0.05, 0.022, 0.03], [0.12, 0.725, -0.825], [0, 0, 0], 0.008), LOOK.amber);
@@ -114,16 +121,16 @@ function buildTank(b) {
   b.add('paint', loft(b, 'z', [[-0.07, 0, 0.82, 0.075, 0.035, 2.6], [0, 0, 0.85, 0.1, 0.065, 2.8], [0.12, 0, 0.872, 0.128, 0.1, 3], [0.27, 0, 0.888, 0.146, 0.116, 3.2], [0.4, 0, 0.89, 0.142, 0.112, 3.2], [0.5, 0, 0.885, 0.12, 0.085, 3], [0.56, 0, 0.88, 0.07, 0.05, 2.6]], { around: 48, along: 6 }));
   // Shoulders: creased panels that stand out from the tank and reach forward past the fork.
   const shoulder = sheet([
-    [[0.142, 0.865, 0.74], [0.158, 0.838, 0.765], [0.146, 0.8, 0.72]],
-    [[0.137, 0.945, 0.58], [0.19, 0.885, 0.6], [0.152, 0.73, 0.54]],
-    [[0.128, 0.983, 0.4], [0.206, 0.9, 0.4], [0.158, 0.69, 0.41]],
-    [[0.12, 0.965, 0.2], [0.182, 0.885, 0.19], [0.135, 0.735, 0.23]],
-    [[0.092, 0.9, 0.0], [0.126, 0.845, 0.0], [0.1, 0.765, 0.04]],
+    [[0.146, 0.895, 0.75], [0.162, 0.86, 0.785], [0.15, 0.77, 0.7]],
+    [[0.139, 0.96, 0.6], [0.196, 0.895, 0.62], [0.158, 0.68, 0.575]],
+    [[0.128, 0.986, 0.4], [0.21, 0.9, 0.4], [0.16, 0.665, 0.45]],
+    [[0.12, 0.965, 0.2], [0.182, 0.88, 0.19], [0.14, 0.745, 0.22]],
+    [[0.092, 0.9, 0.0], [0.135, 0.835, -0.02], [0.115, 0.745, 0.02]],
   ]);
   b.both('paint', panels(b, shoulder, [0, 4], [0, 2], { along: 5 }));
   b.both('trim', inlay(b, shoulder, [[0.25, 1.4], [2.2, 1.5], [1.7, 2], [0.1, 2]], 0.004), DARK);
   b.both('trim', inlay(b, shoulder, [[0.3, 1.27], [2.5, 1.35], [2.4, 1.42], [0.3, 1.37]], 0.004), LOOK.alloy);
-  for (const s of [1, -1]) mark(b, 'dominar', 0.17, facing([s * 0.188, 0.842, 0.31], [s, -0.28, 0.06], V(0, 1, 0)));
+  markOn(b, 'dominar', shoulder, [[1.2, 0.95], [2.75, 0.95], [2.7, 0.42], [1.2, 0.5]]);
   // Console down the middle: the small screen, then the filler cap.
   b.add('trim', loft(b, 'z', [[0.16, 0, 0.972, 0.03, 0.012, 3], [0.26, 0, 0.99, 0.05, 0.016, 3], [0.38, 0, 0.994, 0.062, 0.016, 3], [0.5, 0, 0.966, 0.06, 0.016, 3], [0.54, 0, 0.945, 0.04, 0.012, 3]], { around: 24, along: 4 }), DARK);
   b.add('trim', six(0.062, 0.028, 0.012, 0.003).translate(0, 0, -0.002).applyMatrix4(TANK), LOOK.gloss);

@@ -110,7 +110,7 @@ const DRAW = {
     g.closePath();
     g.stroke();
     figures(g, String(v.speed).padStart(3, ' '), 344, 46, 144, on, off);
-    label(g, 'km/h', 392, 188, 24, ink, 'right');
+    label(g, 'km/h', 354, 188, 24, ink);
     pump(g, 24, 204, 24, ink);
     bars(g, v.fuel, 22, 176, on, off, { w: 22, h: 11, gap: 17, grow: 2 });
     label(g, 'ECO', 490, 62, 25, '#58d98a', 'right', 800);
@@ -128,8 +128,8 @@ const DRAW = {
     g.fillRect(0, 0, W, H);
     const [on, off] = ['#0b1114', 'rgba(11,17,20,0.07)'];
     revBars(g, v, RIGS.underbone.rpm, { x: 256, y: 296, r: 284, width: 40, spread: 0.52, step: 2000 }, [on, off, '#c22312', on]);
-    figures(g, String(v.speed).padStart(3, ' '), 338, 104, 116, on, off);
-    label(g, 'km/h', 352, 218, 24, on);
+    figures(g, String(v.speed).padStart(3, ' '), 322, 118, 104, on, off);
+    label(g, 'km/h', 334, 222, 22, on);
     g.lineWidth = 4;
     g.strokeStyle = on;
     g.beginPath();
@@ -211,7 +211,7 @@ export function markSheet() {
   g.transform(1, 0, -0.2, 1, 0, 0);
   // Names in plain lettering, not the makers' own.
   label(g, 'DOMINAR 400', 330, 388, 68, '#e4e7e9', 'center', 800);
-  label(g, 'RAIDER R150', 850, 384, 66, '#f2f5f7', 'center', 900);
+  label(g, 'RAIDER R150 Fi', 850, 384, 60, '#f2f5f7', 'center', 900);
   label(g, 'Click125', 358, 534, 104, '#17191c', 'center', 800);
   g.restore();
   label(g, 'UNLEADED ONLY', 704, 180, 40, '#e8e8e4', 'center', 700);

@@ -1,9 +1,9 @@
 // Suzuki Raider R150 Fi: a very slim underbone. A sharp lamp on the bar cowl, a low narrow bar, a bare step-over spine
 // where a tank would be, an open liquid-cooled engine, thin wheels and a long slim muffler. Sizes from the published
 // length, width and wheelbase; the lines of the body are estimates.
-import { LOOK, V, addControls, addFork, addMirrors, brakeDisc, facing, hose, inlay, loft, mark, mudguard, panels, patch, plateHolder, sheet, shock, steps, tint, turned } from './parts.js';
+import { LOOK, V, addControls, addFork, addMirrors, brakeDisc, facing, hose, inlay, loft, mark, markOn, mudguard, panels, patch, plateHolder, sheet, shock, steps, tint, turned } from './parts.js';
 
-const DARK = tint(LOOK.plastic, 0x1d1e20);
+const DARK = tint(LOOK.plastic, 0x2c2e31);
 const METER = facing([0, 1.05, 0.498], [0, 0.82, -0.57]);
 export const instruments = [{ frame: METER, size: [0.132, 0.0743] }];
 
@@ -91,7 +91,7 @@ function buildBody(b, rig) {
   b.both('paint', panels(b, flank, [0, 5], [0, 2], { along: 4 }));
   b.both('trim', inlay(b, flank, [[0.3, 1.5], [2.4, 1.62], [2.2, 2], [0.1, 2]], 0.003), DARK);
   b.both('trim', inlay(b, flank, [[2.2, 1.1], [4.4, 1.08], [4.2, 1.3], [2.5, 1.35]], 0.003), { color: 0xd9dee2, rough: 0.3 });
-  for (const s of [1, -1]) mark(b, 'raider', 0.17, facing([s * 0.107, 0.655, 0.085], [s, -0.18, 0.06], V(0, 1, 0)));
+  markOn(b, 'raider', flank, [[0.25, 1.5], [1.9, 1.62], [1.9, 1.08], [0.25, 1.02]]);
   const key = facing([0, 0.882, 0.4], [0, 0.86, -0.5]);
   b.add('trim', b.drum(0.017, 0.008, [0, 0, 0.002], 'z', 28, 0.94).applyMatrix4(key), LOOK.black);
   b.add('trim', b.drum(0.01, 0.004, [0, 0, 0.007], 'z', 24).applyMatrix4(key), LOOK.steel);
@@ -101,7 +101,7 @@ function buildBody(b, rig) {
   b.add('trim', loft(b, 'z', [[-0.74, 0, 0.905, 0.03, 0.01, 3], [-0.64, 0, 0.88, 0.076, 0.026, 3], [-0.42, 0, 0.808, 0.106, 0.036, 3], [-0.3, 0, 0.762, 0.116, 0.036, 3], [-0.14, 0, 0.732, 0.12, 0.034, 3], [0.0, 0, 0.733, 0.088, 0.03, 3], [0.07, 0, 0.738, 0.05, 0.016, 3]], { around: 30, along: 5 }), LOOK.seat);
   b.both('trim', b.tube([[0.1, 0.8, -0.42], [0.112, 0.855, -0.54], [0.09, 0.91, -0.7], [0.04, 0.925, -0.77]], 0.01, 10), LOOK.black);
   b.both('trim', inlay(b, sheet([[[0, 0.898, -0.822], [0, 0.868, -0.812]], [[0.034, 0.9, -0.806], [0.03, 0.872, -0.798]], [[0.066, 0.882, -0.71], [0.06, 0.862, -0.7]]]), [[0, 0], [2, 0], [2, 1], [0, 1]]), { ...LOOK.tail, glow: 1 });
-  b.add('trim', patch((u, v) => [v * (0.04 - 0.01 * u), 0.86 - u * 0.36, -0.72 - u * 0.13 + 0.015 * v * v], steps(0, 1, b.n(6)), steps(-1, 1, 4)), DARK);
+  b.add('trim', patch((u, v) => [v * (0.04 - 0.01 * u), 0.86 - u * 0.29, -0.72 - u * 0.11 + 0.015 * v * v], steps(0, 1, b.n(6)), steps(-1, 1, 4)), DARK);
   plateHolder(b, 0.63, -0.825, 0.19);
   b.both('trim', b.tube([[0.03, 0.7, -0.77], [0.1, 0.705, -0.775]], 0.005, 6), LOOK.black);
   b.both('trim', b.box([0.05, 0.022, 0.03], [0.115, 0.705, -0.775], [0, 0, 0], 0.008), LOOK.amber);

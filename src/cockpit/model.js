@@ -137,7 +137,7 @@ export function buildCockpit(kind) {
   });
 
   const glass = [1, -1].map((side) => {
-    const m = mesh(fixed, once(`glass:${kind}`, () => mirrorGlass(rig)), trim);
+    const m = mesh(fixed, once(`glass:${kind}:${side}`, () => mirrorGlass(rig, side)), trim);
     const place = mirrorPlace(rig, eyeOf(kind));
     m.applyMatrix4(side > 0 ? place : mirrorFrame(place));
     return m;

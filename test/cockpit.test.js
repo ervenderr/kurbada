@@ -8,7 +8,7 @@ import { createAutopilot } from '../src/core/autopilot.js';
 import { CAMERA, RIGS } from '../src/cockpit/config.js';
 import { needleAngle, onChange, readout } from '../src/cockpit/gauges.js';
 import { create as createCockpit } from '../src/cockpit/index.js';
-import { gripFrame, mirrorFrame } from '../src/cockpit/parts.js';
+import { gripFrame, mirrorFrame, mirrorGlass, mirrorPlace } from '../src/cockpit/parts.js';
 import { limb, skin } from '../src/cockpit/shapes.js';
 import { headless, realRoute } from './world.js';
 
@@ -269,6 +269,20 @@ test('the right grip mirrors the left one', () => {
     const left = new THREE.Vector3(0.05, 0.01, 0.03).applyMatrix4(gripFrame(rig));
     const right = new THREE.Vector3(-0.05, 0.01, 0.03).applyMatrix4(mirrorFrame(gripFrame(rig)));
     assert.ok(right.distanceTo(left.multiply(new THREE.Vector3(-1, 1, 1))) < 1e-9);
+  }
+});
+
+test('both mirror glasses fill their own swept-up head', () => {
+  for (const rig of Object.values(RIGS)) {
+    const place = mirrorPlace(rig, new THREE.Vector3(0, 1.36, -0.1));
+    const boxes = [1, -1].map((side) => new THREE.Box3().setFromBufferAttribute(mirrorGlass(rig, side).applyMatrix4(side > 0 ? place : mirrorFrame(place)).attributes.position));
+    const outer = [1, -1].map((side) => { // height of the outermost point
+      const { position } = mirrorGlass(rig, side).applyMatrix4(side > 0 ? place : mirrorFrame(place)).attributes;
+      let best = 0;
+      for (let i = 0; i < position.count; i++) if (Math.abs(position.getX(i)) > Math.abs(position.getX(best))) best = i;
+      return position.getY(best);
+    });
+    assert.ok(Math.abs(boxes[0].max.x + boxes[1].min.x) < 1e-6 && Math.abs(outer[0] - outer[1]) < 0.01, `${outer}`);
   }
 });
 
