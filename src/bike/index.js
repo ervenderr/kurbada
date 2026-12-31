@@ -1,7 +1,7 @@
 // The riding model on ctx.bike. No physics engine: forces along the road give speed, lean gives turn rate.
 import { GRAVITY } from '../config.js';
 import { BIKES, DRIVE, FALL, HANDS, HOLD, RIDE, RIDER_MASS, START, SURFACES, SUSPENSION, TOUCH } from './config.js';
-import { clearPlace, touchedBarrier, touchedVehicle } from './contact.js';
+import { clearPlace, meeting, touchedBarrier, touchedPost, touchedVehicle } from './contact.js';
 import { createDrivetrain } from './drivetrain.js';
 import { clamp, mix, settle, smooth, toward, wrap } from './math.js';
 
@@ -173,6 +173,18 @@ export function create(ctx) {
     lean.v = 0;
   }
 
+  // Walking pace against a vehicle or a post only holds the bike back. Returns whether it was more than that.
+  function knock(other, dt) {
+    const { speed, yaw, depth, closing } = meeting(bike, other);
+    if (speed > TOUCH.nudge || depth > TOUCH.half.x) return true; // the depth: squeezed against a rail
+    move(yaw, depth);
+    if (closing > 0) {
+      bike.speed = Math.max(0, bike.speed + closing * Math.cos(yaw - bike.yaw));
+      bike.yaw -= input.steer * TOUCH.walkRound * dt; // there is no reverse gear, so he can always get round it
+    }
+    return false;
+  }
+
   // The road's own bumps, plus rough ground off the asphalt.
   function bumpAt(s) {
     const { rough } = SURFACES[bike.surface];
@@ -229,7 +241,7 @@ export function create(ctx) {
       slideYaw = p.yaw + (Math.cos(slideYaw - p.yaw) < 0 ? Math.PI : 0);
       bike.speed *= 0.6;
     }
-    if (touchedVehicle(bike, ctx.traffic?.list)) bike.speed = 0;
+    if (touchedVehicle(bike, ctx.traffic?.list) || touchedPost(bike, ctx.roadside?.posts)) bike.speed = 0;
     lean.x += (side * FALL.lean - lean.x) * (1 - Math.exp(-FALL.leanRate * dt));
     drivetrain.push(bike.spec.engine, 0, 0, dt);
     showEngine();
@@ -248,9 +260,13 @@ export function create(ctx) {
     const hit = bike.speed;
     const into = meetBarrier(bike.yaw, was);
     if (into !== null) scrape(into, dt);
+    const vehicle = touchedVehicle(bike, ctx.traffic?.list);
+    const struck = vehicle && knock(vehicle, dt);
+    const post = !struck && touchedPost(bike, ctx.roadside?.posts);
+    const crashed = post && knock(post, dt);
     suspend(accel, dt);
-    if (into > TOUCH.barrierFall) fall('barrier', hit);
-    else if (touchedVehicle(bike, ctx.traffic?.list)) fall('vehicle');
+    if (into > TOUCH.barrierFall || crashed) fall('barrier', hit);
+    else if (struck) fall('vehicle');
     else if (leftTheRoad()) fall('offroad');
     else if (loss > 1) fall('grip');
   }

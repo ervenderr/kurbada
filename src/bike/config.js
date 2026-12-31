@@ -106,6 +106,8 @@ export const FALL = {
 export const TOUCH = {
   half: { x: 0.38, z: 1 }, // the bike seen from above
   barrierFall: 3, // m/s into the barrier
+  nudge: 2.2, // m/s against a vehicle or a post, below which his feet hold the bike up
+  walkRound: 0.6, // radians per second he swings it aside while held back
   scrape: 4, // m/s² while rubbing along it
   bounce: 0.25,
 };

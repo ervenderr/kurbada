@@ -26,6 +26,44 @@ export function touchedVehicle(bike, vehicles) {
   return null;
 }
 
+// Posts are { s, x, z, r }, sorted by s: upright, r metres thick from the middle.
+export function touchedPost(bike, posts) {
+  if (!posts) return null;
+  const { x, z } = bike.position;
+  for (const post of posts) {
+    if (post.s > bike.s + 5) break; // more than half a bike, and it may be measured round a bend
+    if (post.s < bike.s - 5) continue;
+    const box = { position: post, yaw: bike.yaw, speed: 0, half: { x: post.r, z: post.r } };
+    if (overlaps(x, z, bike.yaw, half, post.x, post.z, bike.yaw, box.half)) return box;
+  }
+  return null;
+}
+
+// How the bike meets something it touches: `speed` is how fast the two move against each other, `yaw` the shortest way
+// out, `depth` how far that is and `closing` how fast the bike moves the other way.
+export function meeting(bike, other) {
+  const dx = bike.position.x - other.position.x;
+  const dz = bike.position.z - other.position.z;
+  const cos = Math.abs(Math.cos(bike.yaw - other.yaw));
+  const sin = Math.abs(Math.sin(bike.yaw - other.yaw));
+  let yaw = 0;
+  let depth = Infinity;
+  const tryAxis = (axis, reach) => {
+    const gap = dx * Math.sin(axis) + dz * Math.cos(axis);
+    if (reach - Math.abs(gap) >= depth) return;
+    depth = reach - Math.abs(gap);
+    yaw = gap < 0 ? axis + Math.PI : axis;
+  };
+  const [a, b] = [half, other.half];
+  tryAxis(bike.yaw, a.z + b.z * cos + b.x * sin);
+  tryAxis(bike.yaw + Math.PI / 2, a.x + b.x * cos + b.z * sin);
+  tryAxis(other.yaw, b.z + a.z * cos + a.x * sin);
+  tryAxis(other.yaw + Math.PI / 2, b.x + a.x * cos + a.z * sin);
+  const vx = Math.sin(bike.yaw) * bike.speed - Math.sin(other.yaw) * other.speed;
+  const vz = Math.cos(bike.yaw) * bike.speed - Math.cos(other.yaw) * other.speed;
+  return { speed: Math.hypot(vx, vz), yaw, depth, closing: -(vx * Math.sin(yaw) + vz * Math.cos(yaw)) };
+}
+
 // Barriers are { from, to, side, offset }, sorted by `from`: metres along the road, and how far right of the centre line
 // the rail's face is.
 // Returns the offset that keeps the bike on the side it came from, or null when it touches nothing.
