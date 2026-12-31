@@ -6,6 +6,7 @@ import { PROFILE, SURFACE } from './config.js';
 import { DAMAGE } from './textures.js';
 
 const f = (v) => Number(v).toFixed(4);
+const LANE_MIDDLE = 1.78; // of the pavement of one lane, from the centre line
 
 const VERTEX_HEAD = /* glsl */ `
 attribute vec2 ground;
@@ -190,13 +191,21 @@ Surface surface;
   if (paved > 0.0) {
     vec2 ds = vec2(dFdx(s), dFdy(s));
     vec2 dOff = vec2(dFdx(o), dFdy(o));
-    float piece = floor(s / ${f(DAMAGE.length)});
-    float n = piece + vBase * ${f(64 / DAMAGE.length)};
-    float pick = rand(vec2(n, 3.7));
-    float mirror = rand(vec2(n, 8.1)) < 0.5 ? -1.0 : 1.0;
-    float drawing = concrete > 0.5 ? ${f(DAMAGE.asphalt)} + floor(pick * ${f(DAMAGE.concrete)}) : floor(pick * ${f(DAMAGE.asphalt)});
-    vec3 duv = vec3(o * mirror / ${f(DAMAGE.width)} + 0.5, s / ${f(DAMAGE.length)} - piece, drawing);
-    vec3 damage = textureGrad(damageMap, duv, vec2(dOff.x * mirror / ${f(DAMAGE.width)}, ds.x / ${f(DAMAGE.length)}), vec2(dOff.y * mirror / ${f(DAMAGE.width)}, ds.y / ${f(DAMAGE.length)})).rgb;
+    // Each lane is cut into cells with a drawing of cracks picked for each, turned round at random and bent by noise that
+    // depends on the place along the route, so the few drawings never look the same twice.
+    float side = step(0.0, o);
+    float along = s + (1.0 - side) * ${f(DAMAGE.length / 2)}; // the lanes' cells are staggered
+    float cell = floor(along / ${f(DAMAGE.length)});
+    float place = floor(vBase + 0.5) * 64.0 + s;
+    vec2 id = vec2(cell + floor(vBase + 0.5) * ${f(64 / DAMAGE.length)}, side * 17.0);
+    float drawing = floor(rand(id + 3.7) * 0.9999 * (concrete > 0.5 ? ${f(DAMAGE.concrete)} : ${f(DAMAGE.asphalt)})) + (concrete > 0.5 ? ${f(DAMAGE.asphalt)} : 0.0);
+    vec2 turn = vec2(rand(id + 8.1) < 0.5 ? -1.0 : 1.0, rand(id + 5.3) < 0.5 ? -1.0 : 1.0);
+    vec4 bend = texture2D(noiseMap, vec2(place / 43.0 + o / 31.0, place / 977.0 + o / 17.0)) - 0.5;
+    vec2 lanePos = vec2(off - ${f(LANE_MIDDLE)} + bend.b * 0.75 + bend.a * 0.09, along - (cell + 0.5) * ${f(DAMAGE.length)} + bend.g * 0.7) * turn;
+    vec2 perTile = turn / vec2(${f(DAMAGE.width)}, ${f(DAMAGE.length)});
+    vec2 damage = textureGrad(damageMap, vec3(lanePos / vec2(${f(DAMAGE.width)}, ${f(DAMAGE.length)}) + 0.5, drawing), vec2(dOff.x, ds.x) * perTile, vec2(dOff.y, ds.y) * perTile).rg;
+    // some stretches are good, others bad
+    float decay = clamp(texture2D(noiseMap, vec2(place / 1370.0, 0.31)).r * 0.75 + rand(id + 1.9) * 0.5, 0.0, 1.0);
 
     // the scanned surface twice at different sizes and angles, so no repeat shows
     vec2 turned = vec2(at.x * 0.6 - at.y * 0.8, at.x * 0.8 + at.y * 0.6);
@@ -215,9 +224,19 @@ Surface surface;
 
     if (concrete < 0.5) {
       top.color = mix(vec3(luma(top.color)), top.color, 0.5) * mix(0.34, 0.6, mid * 0.45 + big * 0.35 + small * 0.2);
-      float patched = smoothstep(0.2, 0.45, damage.b);
-      top.color *= mix(1.0, mix(0.55, 0.86, damage.b), patched);
+      // a repaired patch in some cells, no two of the same size, most with tar round the edge
+      vec2 middle = vec2(mix(1.2, 2.5, rand(id + 2.3)), (rand(id + 6.1) - 0.5) * 7.0);
+      vec2 size = vec2(mix(0.4, 0.95, rand(id + 4.7)), mix(0.45, 3.6, pow(rand(id + 9.2), 2.0)));
+      vec2 from = vec2(off, along - (cell + 0.5) * ${f(DAMAGE.length)}) - middle;
+      from += vec2(from.y, -from.x) * (rand(id + 7.7) - 0.5) * 0.06 + (fine - 0.5) * 0.035; // cut by hand, not quite square
+      float rim = 0.012 + 0.03 * smoothstep(0.35, 0.7, fine) * rand(id + 0.7);
+      float has = step(rand(id + 11.3), decay * 0.75);
+      float patched = has * covers(0.0, size.x, from.x, pixelO) * covers(0.0, size.y, from.y, pixelS);
+      float rimmed = has * covers(0.0, size.x + rim, from.x, pixelO) * covers(0.0, size.y + rim, from.y, pixelS) - patched;
+      top.color *= mix(1.0, mix(0.6, 1.12, rand(id + 12.9)), patched);
       top.lean *= 1.0 - patched * 0.35;
+      top.color *= 1.0 - max(rimmed, 0.0) * 0.6;
+      damage *= 1.0 - patched * 0.9; // new asphalt covers what was there
       top.color *= 1.0 + wheels * 0.13 * streak - oil * 0.2 * streak;
       top.rough = mix(0.93, 0.8, wheels * 0.6);
     } else {
@@ -239,12 +258,15 @@ Surface surface;
     }
 
     // tar poured into cracks, and cracks still open
-    float tar = smoothstep(0.3, 0.55, damage.g + (fine - 0.5) * 0.2);
-    top.color = mix(top.color, vec3(0.024, 0.024, 0.026), tar * 0.86);
+    float ragged = (fine - 0.5) * 0.3 + (grain - 0.25) * 0.5; // edges follow the stones
+    float distant = smoothstep(0.004, 0.02, max(pixelO, pixelS * 0.25)); // thinner than a pixel: show how much it covers
+    float tar = mix(smoothstep(0.35, 0.65, damage.g + ragged * 0.6), damage.g, distant);
+    top.color = mix(top.color, vec3(0.03, 0.03, 0.032), tar * 0.72);
     top.rough = mix(top.rough, 0.72, tar);
     top.lean *= 1.0 - tar * 0.6;
-    float crack = smoothstep(0.42, 0.8, damage.r + (fine - 0.5) * 0.25);
-    top.color *= 1.0 - crack * 0.8;
+    float open = max(damage.r - (1.0 - decay) * 0.3, 0.0);
+    float crack = mix(smoothstep(0.25, 0.8, open + ragged), open, distant) * step(0.02, open);
+    top.color *= 1.0 - crack * 0.75;
 
     // paint, worn off where the stones stand up and where wheels cross it
     float worn = smoothstep(0.2, 0.6, fine * 0.45 + small * 0.4 + streak * 0.35 - 0.1) * 0.9 + smoothstep(0.35, 0.7, grain) * 0.18;
