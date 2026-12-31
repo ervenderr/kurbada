@@ -38,10 +38,14 @@ export const DRIVE = {
 
 // How on/off keys become a hand on the bar and the levers. Units: full travels per second.
 export const HANDS = {
-  steerOn: 1.1, steerOff: 1.1,
+  tip: [1.1, 1.1], lift: [1.1, 1.1], // leaning over and coming back, each near upright and at full lean
   throttleOn: 1.6, throttleOff: 6,
   brakeOn: 3, brakeOff: 9,
 };
+
+// With the steering released: the share of the coming bend's lean he keeps, how many seconds ahead he looks, and the most
+// of full lean this may use.
+export const HOLD = { share: 0.6, ahead: 0.3, most: 0.7 };
 
 export const RIDE = {
   walk: [2.2, 4.2], // m/s: below the first the bar steers, above the second lean does (12 km/h is 3.3)
@@ -54,6 +58,7 @@ export const RIDE = {
   footDown: 0.5, // m/s
   sway: 0.012, // radians of balancing at walking pace
   slipFrom: 0.85, // share of the grip in use where the tyres start to slide a little
+  trust: 0.92, // most of the grip steering alone will use
   loseGrip: 8, // how fast going over the limit turns into a fall
   regain: 2,
 };
