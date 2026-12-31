@@ -111,30 +111,75 @@ export function addSleeve(b, color) {
   b.add('trim', patch(pipe, steps(0.1, 1, b.n(40)), [-1, 1], { from: [0, 0, -SLEEVE / 2] }), { color: 0xa9aeb0, rough: 0.35, metal: 0.4 });
 }
 
+// Pieces sewn onto a surface: the part of it inside `region`, raised by `lift`, over a slightly wider dark seam.
+function sewn(b, surface, region, bounds, lift, look, seam = 0.006) {
+  if (!b.full) return;
+  const piece = (raise, wider) => {
+    const g = skin((x, y, z) => Math.max(surface(x, y, z) - raise, region(x, y, z) - wider), bounds, SKIN.panel);
+    const { position } = g.attributes;
+    const hidden = Array.from({ length: position.count }, (_, i) => surface(position.getX(i), position.getY(i), position.getZ(i)) < -0.004);
+    const { array } = g.index;
+    return g.setIndex([...array].filter((_, i) => { const t = i - (i % 3); return !(hidden[array[t]] && hidden[array[t + 1]] && hidden[array[t + 2]]); }));
+  };
+  if (seam) b.add('trim', piece(lift * 0.5, seam), LOOK.gap);
+  b.add('trim', piece(lift, 0), look);
+}
+// Cloth bunching up across a limb: deeper where `where` (0..1) says so.
+const folds = (d, x, y, z, where) => d + 0.0045 * where * (Math.sin(y * 105 + Math.sin(x * 17 + z * 9) * 2.1) + 0.6 * Math.sin(y * 61 - x * 38 + z * 27));
+const REFLECTIVE = { color: 0xb4babd, rough: 0.35, metal: 0.4 };
+
 // The rider without the head, which would block the view from inside it. Joints come from the bike's rig.
 export function addRider(b, rig, seat, elbow) {
   const both = (f) => { const [p, q] = [f(1), f(-1)]; return (x, y, z) => Math.min(p(x, y, z), q(x, y, z)); };
   const side = ([x, y, z], s) => [x * s, y, z];
-  const shoulder = [0.185, seat - 0.27, -0.14];
+  const shoulder = [0.175, seat - 0.275, -0.14];
   const [, hipY, hipZ] = rig.hip;
-  const torso = blend(0.12, both((s) => limb([0.045 * s, hipY + 0.04, hipZ + 0.01], [0.06 * s, seat - 0.36, -0.15], 0.125, 0.125)), both((s) => limb([0, seat - 0.3, -0.15], side(shoulder, s), 0.1, 0.075)), both((s) => limb(side(shoulder, s), side(elbow, s), 0.072, 0.056)));
+  const smooth = blend(0.09, both((s) => limb([0.045 * s, hipY + 0.04, hipZ + 0.01], [0.055 * s, seat - 0.37, -0.15], 0.122, 0.122)), both((s) => limb([0, seat - 0.3, -0.15], side(shoulder, s), 0.095, 0.074)), both((s) => limb(side(shoulder, s), side(elbow, s), 0.07, 0.055)));
+  const waist = hipY + 0.05;
+  const torso = (x, y, z) => folds(smooth(x, y, z), x, y, z, 0.35 + 0.65 * Math.max(1 - Math.abs(y - waist - 0.06) / 0.12, smoothstep(Math.abs(x), 0.17, 0.24)));
   const legs = blend(0.05, both((s) => limb(side(rig.hip, s), side(rig.knee, s), 0.098, 0.072)), both((s) => limb(side(rig.knee, s), side(rig.foot, s), 0.07, 0.047)));
   const shoes = both((s) => blend(0.03, limb([rig.foot[0] * s, rig.foot[1] + 0.05, rig.foot[2]], side(rig.foot, s), 0.052, 0.045), limb(side(rig.foot, s), side(rig.toe, s), 0.045, 0.04)));
   const cell = b.full ? SKIN.body : SKIN.cheapBody;
   const box = [[-0.62, 0.15, -0.5], [0.62, seat + 0.2, 0.62]];
-  b.add('trim', skin(torso, [[-0.62, hipY - 0.15, -0.42], [0.62, seat - 0.05, 0.3]], cell), tint(LOOK.cloth, rig.jacket));
-  b.add('trim', skin(legs, box, cell), tint(LOOK.cloth, 0x1d2530));
-  b.add('trim', skin(shoes, [[-0.32, 0.12, -0.25], [0.32, 0.5, 0.6]], cell * 0.8), LOOK.leather);
+  const cloth = tint(LOOK.cloth, rig.jacket);
+  const chest = [[-0.62, hipY - 0.15, -0.42], [0.62, seat - 0.05, 0.3]];
+  b.add('trim', skin(torso, chest, cell), cloth);
+  b.add('trim', skin((x, y, z) => folds(legs(x, y, z), x, y, z, 0.7), box, cell * 1.25), tint(LOOK.cloth, 0x1d2530));
+  b.add('trim', skin(shoes, [[-0.32, 0.12, -0.25], [0.32, 0.5, 0.6]], cell), LOOK.leather);
+
+  // Jacket: a coloured yoke over the shoulders, a reflective chevron, a ribbed panel down the spine and a dark hem.
+  const top = seat - 0.275;
+  const back = (z) => z + 0.17; // only what is behind the arms' line, out of the rider's own view
+  const yoke = (x, y) => top - 0.03 - 0.28 * Math.abs(x) - y; // lower edge, negative above it
+  sewn(b, torso, (x, y, z) => Math.max(yoke(x, y), Math.abs(x) - 0.165, back(z)), [[-0.2, top - 0.12, -0.34], [0.2, top + 0.16, -0.13]], 0.005, tint(LOOK.cloth, rig.glove));
+  sewn(b, torso, (x, y, z) => Math.max(Math.abs(yoke(x, y) - 0.032) - 0.009, Math.abs(x) - 0.15, back(z)), [[-0.19, top - 0.17, -0.34], [0.19, top + 0.02, -0.13]], 0.004, REFLECTIVE, 0);
+  sewn(b, torso, (x, y, z) => Math.max(Math.abs(x) - 0.034, y - top + 0.095, waist + 0.045 - y, back(z)) - 0.0015 * Math.sin(y * 190), [[-0.06, waist, -0.36], [0.06, top - 0.06, -0.13]], 0.007, LOOK.leather);
+  sewn(b, torso, (x, y, z) => Math.max(Math.abs(y - waist + 0.012) - 0.02, back(z)), [[-0.24, waist - 0.06, -0.38], [0.24, waist + 0.04, -0.13]], 0.006, LOOK.leather, 0);
+  for (const s of [-1, 1]) {
+    // Guard on the shoulder's point and a side seam from the armpit to the hem.
+    const cap = limb([s * 0.2, top + 0.035, -0.15], [s * 0.215, top - 0.03, -0.14], 0.047);
+    sewn(b, torso, cap, [[Math.min(s * 0.1, s * 0.31), top - 0.12, -0.27], [Math.max(s * 0.1, s * 0.31), top + 0.12, -0.02]], 0.007, LOOK.leather);
+    sewn(b, torso, (x, y, z) => Math.max(Math.abs(x - s * (0.105 + 0.12 * (y - waist))) - 0.0045, y - top + 0.11, waist + 0.02 - y, back(z)), [[Math.min(s * 0.05, s * 0.19), waist, -0.36], [Math.max(s * 0.05, s * 0.19), top - 0.07, -0.13]], 0.0025, tint(LOOK.cloth, rig.glove), 0);
+  }
 }
 
 export function addHead(b, rig, seat) {
-  const cell = b.full ? SKIN.body : SKIN.cheapBody;
-  const head = [0, seat - 0.02, -0.1];
-  b.add('trim', skin(limb([0, seat - 0.32, -0.15], [0, seat - 0.15, -0.13], 0.085, 0.068), [[-0.12, seat - 0.44, -0.27], [0.12, seat - 0.04, -0.02]], cell), tint(LOOK.cloth, rig.jacket));
-  // Helmet: a shell with a dark visor and a chin bar.
-  const shell = (x, y, z) => blend(0.05, limb([0, head[1] + 0.015, head[2] - 0.015], [0, head[1] + 0.01, head[2] + 0.02], 0.137, 0.128), limb([0, head[1] - 0.075, head[2] + 0.005], [0, head[1] - 0.08, head[2] + 0.07], 0.098, 0.075))(x, y, z);
-  const opening = pad([0, head[1] + 0.012, head[2] + 0.14], [0.125, 0.05, 0.1], 0.03);
-  const around = [[-0.17, head[1] - 0.19, head[2] - 0.18], [0.17, head[1] + 0.18, head[2] + 0.18]];
-  b.add('trim', skin((x, y, z) => Math.max(shell(x, y, z), -opening(x, y, z)), around, cell * 0.6), tint(LOOK.gloss, rig.paint));
-  b.add('trim', skin((x, y, z) => Math.max(shell(x, y, z) + 0.006, opening(x, y, z) - 0.004), around, cell * 0.6), LOOK.gloss);
+  const cell = b.full ? SKIN.panel : SKIN.cheapBody;
+  const [, hy, hz] = [0, seat - 0.02, -0.1];
+  b.add('trim', skin(limb([0, seat - 0.32, -0.15], [0, seat - 0.15, -0.13], 0.07, 0.06), [[-0.12, seat - 0.44, -0.27], [0.12, seat - 0.04, -0.02]], cell * 1.6), tint(LOOK.cloth, 0x1a1b1d));
+  if (b.full) b.add('trim', loft(b, 'y', [[seat - 0.235, 0, -0.145, 0.088, 0.08], [seat - 0.2, 0, -0.142, 0.079, 0.073], [seat - 0.178, 0, -0.14, 0.074, 0.069], [seat - 0.176, 0, -0.14, 0.066, 0.061]], { along: 3, around: 28 }), tint(LOOK.cloth, rig.jacket)); // collar
+  // Helmet: a shell drawn out to the back, with a dark visor, a chin bar and a small spoiler.
+  const crown = blend(0.05, limb([0, hy + 0.018, hz - 0.03], [0, hy + 0.012, hz + 0.022], 0.127, 0.121), limb([0, hy - 0.075, hz - 0.01], [0, hy - 0.08, hz + 0.065], 0.093, 0.073));
+  const spoiler = blend(0.02, limb([-0.045, hy + 0.09, hz - 0.135], [0.045, hy + 0.09, hz - 0.135], 0.013), limb([-0.06, hy + 0.078, hz - 0.115], [0.06, hy + 0.078, hz - 0.115], 0.02));
+  const shell = blend(0.035, crown, spoiler);
+  const opening = pad([0, hy + 0.012, hz + 0.14], [0.118, 0.047, 0.1], 0.03);
+  const around = [[-0.17, hy - 0.19, hz - 0.19], [0.17, hy + 0.18, hz + 0.18]];
+  b.add('trim', skin((x, y, z) => Math.max(shell(x, y, z), -opening(x, y, z)), around, cell), tint(LOOK.gloss, rig.paint));
+  b.add('trim', skin((x, y, z) => Math.max(shell(x, y, z) + 0.006, opening(x, y, z) - 0.004), around, cell), LOOK.gloss);
+  const solid = (x, y, z) => Math.max(shell(x, y, z), -opening(x, y, z) + 0.008);
+  const graphic = tint(LOOK.gloss, rig.graphic);
+  sewn(b, solid, (x, y, z) => Math.max(Math.abs(Math.abs(x) - 0.034) - 0.011, hy - 0.03 - y), around, 0.0018, graphic, 0); // twin stripes over the top
+  sewn(b, solid, (x, y, z) => Math.max(Math.abs(y - hy + 0.045 - 0.5 * (z - hz)) - 0.016 - 0.12 * (z - hz), 0.05 - Math.abs(x), z - hz - 0.1), around, 0.0018, graphic, 0); // slash along each side
+  sewn(b, solid, (x, y, z) => Math.max(Math.abs(x) - 0.018, Math.abs(y - hy - 0.03) - 0.012, z - hz), around, 0.004, LOOK.gap, 0); // rear vent
+  sewn(b, solid, (x, y) => y - hy + 0.128, around, 0.004, LOOK.rubber, 0);
 }

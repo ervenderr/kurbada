@@ -106,9 +106,15 @@ export function skin(distance, [lo, hi], size) {
   const vertex = new Int32Array(field.length).fill(-1);
   const position = [];
   const corners = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]];
+  const offsets = corners.map(([a, b, c]) => id(a, b, c));
   const edges = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
   for (let k = 0; k < n[2] - 1; k++) for (let j = 0; j < n[1] - 1; j++) for (let i = 0; i < n[0] - 1; i++) {
-    const d = corners.map(([a, b, c]) => field[id(i + a, j + b, k + c)]);
+    const first = id(i, j, k);
+    const inside = field[first] < 0;
+    let crossed = false;
+    for (let c = 1; c < 8 && !crossed; c++) crossed = field[first + offsets[c]] < 0 !== inside;
+    if (!crossed) continue; // nearly all of them
+    const d = offsets.map((o) => field[first + o]);
     const sum = [0, 0, 0];
     let count = 0;
     for (const [p, q] of edges) {
