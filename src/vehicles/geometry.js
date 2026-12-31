@@ -162,16 +162,17 @@ export class Builder {
     return this.full ? count : Math.max(1, Math.round(count * 0.4));
   }
 
-  // `style`: { color, rough, metal, glow, alpha }.
+  // `style`: { color, rough, metal, glow, alpha, tint, lamp }. `tint` 1 takes the vehicle's paint colour, 2 its rider's cloth.
+  // `lamp` 1 lights up with the brakes, 2 blinks.
   add(layer, geometry, style = {}) {
     const g = indexed(geometry);
     const { count } = g.attributes.position;
     if (layer === 'trim' || layer === 'glass') {
-      const { color = 0xffffff, rough = 0.5, metal = 0, glow = 0, alpha = 1 } = style;
+      const { color = 0xffffff, rough = 0.5, metal = 0, glow = 0, alpha = 1, tint = 0, lamp = 0 } = style;
       const c = new THREE.Color(color);
       const fill = (values) => new THREE.Float32BufferAttribute(Array.from({ length: count }, () => values).flat(), values.length);
       g.setAttribute('color', fill(layer === 'glass' ? [c.r, c.g, c.b, alpha] : [c.r, c.g, c.b]));
-      if (layer === 'trim') g.setAttribute('surface', fill([rough, metal, glow]));
+      if (layer === 'trim') g.setAttribute('surface', fill([rough, metal, glow])).setAttribute('mark', fill([tint, lamp]));
     }
     if (layer !== 'decal') g.deleteAttribute('uv');
     this.layers[layer].push(g);
