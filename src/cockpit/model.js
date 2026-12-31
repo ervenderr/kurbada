@@ -8,10 +8,10 @@ import { CAMERA, RIGS } from './config.js';
 import * as big from './big.js';
 import * as scooter from './scooter.js';
 import * as underbone from './underbone.js';
-import { dialFaces, markSheet, needleAngle } from './gauges.js';
+import { markSheet } from './gauges.js';
 import { SLEEVE, addHand, addHead, addRider, addSleeve, addSqueeze, mirroredHand, wrist } from './hands.js';
 import { SHADOW_ONLY } from '../core/renderer.js';
-import { LOOK, glassMaterial, paintMaterial, printMaterial, screenMaterial, trimMaterial } from './materials.js';
+import { glassMaterial, paintMaterial, printMaterial, trimMaterial } from './materials.js';
 import { createKit, gripFrame, leverPivot, mirrorFrame, mirrorGlass, mirrorPlace } from './parts.js';
 
 export const MAKES = { scooter, underbone, big };
@@ -20,8 +20,8 @@ export const eyeOf = (kind) => new THREE.Vector3(0, BIKES[kind].seat, -CAMERA.ba
 const cache = new Map();
 const once = (key, make) => cache.get(key) ?? cache.set(key, make()).get(key);
 let sheet = null;
-const materialFor = (layer, color) => {
-  if (layer === 'paint') return paintMaterial(color);
+const materialFor = (layer, { paint, coat }) => {
+  if (layer === 'paint') return paintMaterial(paint, coat);
   if (layer === 'glass') return glassMaterial();
   if (layer === 'decal') return printMaterial('marks', (sheet ??= markSheet()));
   return trimMaterial();
@@ -43,11 +43,7 @@ const kitOf = (kind, full) => once(`${kind}:${full}`, () => {
   const kit = createKit(full);
   MAKES[kind].build(kit, RIGS[kind], eyeOf(kind));
   const { wheels } = RIGS[kind];
-  // The shared wheel has one good side, so a second half faces the other way.
-  const wheel = (width) => {
-    const half = single(full, (b) => addWheel(b, { radius: wheels.radius, width, rim: wheels.rim, style: wheels.style }));
-    return mergeGeometries([half, mirrored(half)]);
-  };
+  const wheel = (width) => single(full, (b) => addWheel(b, { radius: wheels.radius, width, rim: wheels.rim, style: wheels.style }));
   return {
     body: kit.body.build(), steer: kit.steer.build(), clutch: kit.clutch.build()[0].geometry, brake: mirrored(kit.brake.build()[0].geometry), throttle: kit.throttle.build()[0].geometry,
     front: wheel(wheels.frontWidth), rear: wheel(wheels.rearWidth),
@@ -109,8 +105,8 @@ export function buildCockpit(kind) {
   const shadows = shadowsOf(kind);
   shadow(group, shadows.body);
   shadow(fixed, shadows.steer);
-  for (const { layer, geometry } of kit.body) mesh(group, geometry, materialFor(layer, rig.paint));
-  for (const { layer, geometry } of kit.steer) mesh(fixed, geometry, materialFor(layer, rig.paint));
+  for (const { layer, geometry } of kit.body) mesh(group, geometry, materialFor(layer, rig));
+  for (const { layer, geometry } of kit.steer) mesh(fixed, geometry, materialFor(layer, rig));
 
   const wheels = [kit.front, kit.rear].map((geometry, i) => {
     const m = mesh(i ? group : fixed, geometry, trim);
@@ -147,27 +143,15 @@ export function buildCockpit(kind) {
     return m;
   });
 
-  // Clock faces and their needles; screens are added by the caller, who owns their pictures.
-  const { dials, screen } = make.instruments;
-  const needles = dials.map(({ frame, r, max, value }, i) => {
-    const face = new THREE.CircleGeometry(r * 1.02, 48);
-    const { uv } = face.attributes;
-    for (let k = 0; k < uv.count; k++) uv.setX(k, (uv.getX(k) + i) / 2);
+  // Where the screens go; the caller, who owns their pictures, adds them. One on the tank does not turn with the bar.
+  const screens = make.instruments.map(({ frame, size, part, onTank }) => {
     const holder = new THREE.Group();
     holder.applyMatrix4(frame);
-    fixed.add(holder);
-    mesh(holder, face, once('dials', () => screenMaterial(dialFaces(), 0.12)));
-    const needle = mesh(holder, once(`needle:${r}`, () => single(true, (b) => {
-      b.add('trim', b.box([0.0021, r * 0.84, 0.0012], [0, r * 0.36, 0.0042], [0, 0, 0], 0.0005), { color: 0xe8481c, rough: 0.5, metal: 0, glow: 0.35 });
-      b.add('trim', b.drum(0.0056, 0.003, [0, 0, 0.0048], 'z', 20, 0.9), LOOK.gloss);
-    })), trim);
-    return { needle, set: (bike) => { needle.rotation.z = -needleAngle(value(bike), max); } };
+    (onTank ? group : fixed).add(holder);
+    return { holder, size, part };
   });
-  const screenHolder = new THREE.Group();
-  screenHolder.applyMatrix4(screen.frame);
-  fixed.add(screenHolder);
 
   const rider = mesh(group, riderOf(kind, true), trim);
   const head = mesh(group, headOf(kind, true), trim); // left out of the rider's own view
-  return { kind, rig, group, steer, wheels, sides, glass, needles, screen: { holder: screenHolder, size: screen.size }, rider, head, axis: new THREE.Vector3(0, Math.cos(rig.steer.rake), -Math.sin(rig.steer.rake)) };
+  return { kind, rig, group, steer, wheels, sides, glass, screens, rider, head, axis: new THREE.Vector3(0, Math.cos(rig.steer.rake), -Math.sin(rig.steer.rake)) };
 }

@@ -165,7 +165,8 @@ const once = (key, make) => cache.get(key) ?? cache.set(key, make()).get(key);
 const ready = () => { detail.value ??= detailTexture(); };
 
 export const trimMaterial = () => once('trim', () => (ready(), dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide }), { perVertex: true })));
-export const paintMaterial = (color) => once(`paint${color}`, () => (ready(), dress(new THREE.MeshPhysicalMaterial({ color, metalness: 0.35, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide }), { perVertex: false })));
+// `coat` is how glossy the lacquer is: 1 shines, near 0 is matte.
+export const paintMaterial = (color, coat) => once(`paint${color}`, () => (ready(), dress(new THREE.MeshPhysicalMaterial({ color, metalness: 0.35, roughness: 0.42, clearcoat: coat, clearcoatRoughness: 0.04 + (1 - coat) * 0.4, side: THREE.DoubleSide }), { perVertex: false })));
 export const glassMaterial = () => once('glass', () => new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 0.04, metalness: 0, envMapIntensity: 1.3, side: THREE.DoubleSide }));
 export const printMaterial = (key, map) => once(`print${key}`, () => (ready(), dress(new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { perVertex: false })));
 export const screenMaterial = (map, glow) => (ready(), dress(new THREE.MeshStandardMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: glow, roughness: 0.35 }), { perVertex: false }));

@@ -13,8 +13,8 @@ globalThis.document ??= { createElement: () => ({ getContext: () => pen, style: 
 
 for (const kind of Object.keys(RIGS)) {
   test(`${kind}: the cockpit keeps to its share of draw calls and triangles`, (t) => {
-    const { group, head } = buildCockpit(kind);
-    const sum = { calls: 1, triangles: 2 }; // the instrument screen, which index.js adds
+    const { group, head, screens } = buildCockpit(kind);
+    const sum = { calls: screens.length, triangles: screens.length * 2 }; // the instrument screens, which index.js adds
     group.traverse((o) => {
       if (!o.isMesh || o === head) return;
       const times = o.layers.isEnabled(SHADOW_ONLY) ? SHADOW_PASSES : 1;

@@ -50,7 +50,7 @@ function createView(ctx) {
   const shade = createSelfShadow(renderer);
   const mirrors = createMirrors(ctx);
   const values = {};
-  const hand = { clutch: 0, brake: 0, throttle: 0, steer: 0, gear: 0, shift: 9, rpm: 0, speed: 0 };
+  const hand = { clutch: 0, brake: 0, throttle: 0, steer: 0, gear: 0, shift: 9 };
   const at = new THREE.Vector3();
   const aim = new THREE.Matrix4();
   const Y = new THREE.Vector3(0, 1, 0);
@@ -63,10 +63,15 @@ function createView(ctx) {
     if (!models.has(kind)) {
       const m = buildCockpit(kind);
       const screen = createScreen(kind);
-      const { holder, size } = m.screen;
-      const panel = new THREE.Mesh(new THREE.PlaneGeometry(...size).translate(0, 0, 0.0062), screenMaterial(screen.texture, screen.glow));
-      panel.receiveShadow = true;
-      holder.add(panel);
+      const material = screenMaterial(screen.texture, screen.glow);
+      for (const { holder, size, part = [0, 1] } of m.screens) {
+        const face = new THREE.PlaneGeometry(...size).translate(0, 0, 0.0062);
+        const { uv } = face.attributes;
+        for (let i = 0; i < uv.count; i++) uv.setY(i, part[0] + uv.getY(i) * (part[1] - part[0])); // two screens share one picture
+        const panel = new THREE.Mesh(face, material);
+        panel.receiveShadow = true;
+        holder.add(panel);
+      }
       m.group.rotation.order = 'YXZ';
       models.set(kind, { ...m, show: screen.show });
       scene.add(m.group);
@@ -122,10 +127,6 @@ function createView(ctx) {
   }
 
   function showGauges(dt, bike) {
-    hand.rpm = damp(hand.rpm, bike.rpm, 14, dt);
-    hand.speed = damp(hand.speed, bike.speed, 12, dt);
-    const shown = { rpm: hand.rpm, speed: hand.speed };
-    for (const n of model.needles) n.set(shown);
     clockScreen += dt;
     if (clockScreen < 0.07 && dt) return; // figures that change faster cannot be read
     clockScreen = 0;

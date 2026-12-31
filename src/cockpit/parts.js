@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Builder, mirrored, patch, ribbon, steps } from '../vehicles/geometry.js';
 import { MARKS } from './gauges.js';
 import { CLEAR, LOOK, tint } from './materials.js';
-import { loft, outline, plate, turned } from './shapes.js';
+import { inlay, loft, outline, panels, plate, sheet, turned } from './shapes.js';
 
 export const TAU = Math.PI * 2;
 const V = (...v) => new THREE.Vector3(...v);
@@ -143,13 +143,15 @@ export function mirrorPlace(rig, eye) {
   const toEye = V(-x, eye.y - y, eye.z - z).normalize();
   return facing(rig.mirror.at, toEye.multiplyScalar(0.55).add(V(0, 0, -0.45)).toArray());
 }
+// Sweeps a mirror's outer end up, head and glass alike.
+const skewed = (g, rig) => g.applyMatrix4(new THREE.Matrix4().makeShear(-rig.mirror.skew, 0, 0, 0, 0, 0));
 export function addMirrors(b, rig, eye, stalk, look = LOOK.smooth) {
   const place = mirrorPlace(rig, eye);
   const { size: [w, h], shape: n } = rig.mirror;
   const head = loft(b, 'z', [[-0.03, 0, 0, w * 0.34, h * 0.34, n], [-0.0275, 0, 0, w * 0.55, h * 0.55, n], [-0.018, 0, 0, w * 0.86, h * 0.86, n], [-0.006, 0, 0, w * 1.0, h * 1.0, n], [0.002, 0, 0, w * 1.01, h * 1.02, n], [0.0045, 0, 0, w * 0.975, h * 0.97, n], [0.003, 0, 0, w * 0.93, h * 0.92, n]].map((r, i) => (i === 6 ? [0.0046, 0, 0, w * 0.93, h * 0.92, n] : r)), { around: 44, along: 3 });
-  b.both('trim', head.applyMatrix4(place), look);
+  b.both('trim', skewed(head, rig).applyMatrix4(place), look);
   const back = new THREE.CircleGeometry(1, b.n(20)).rotateY(Math.PI).scale(w * 0.34, h * 0.34, 1).translate(0, 0, -0.03);
-  b.both('trim', back.applyMatrix4(place), look);
+  b.both('trim', skewed(back, rig).applyMatrix4(place), look);
   const root = V(0, -h * 0.35, -0.026).applyMatrix4(place).toArray();
   b.both('trim', b.tube([...stalk, root], 0.0052, 12), LOOK.black);
   b.both('trim', new THREE.SphereGeometry(0.0105, b.n(14), b.n(10)).translate(...root), LOOK.black);
@@ -164,7 +166,7 @@ export function mirrorGlass(rig) {
     const [x, y] = [position.getX(i) / w, position.getY(i) / h];
     uv.setXY(i, 0.5 - x * 0.5, 0.5 + y * 0.5);
   }
-  return g.translate(0, 0, 0.0042);
+  return skewed(g, rig).translate(0, 0, 0.0042);
 }
 
 // Telescopic fork, from the top clamp to the front axle.
@@ -189,10 +191,28 @@ export function mudguard(b, layer, look, { y, z, r, width, from, to, drop = 0.02
   b.add(layer, patch(fn, steps(from, to, b.n(20)), steps(-1, 1, b.n(10)), { from: [0, y, z] }), look);
 }
 
-export function brakeDisc(b, x, y, z, r) {
-  b.add('trim', b.drum(r, 0.004, [x, y, z], 'x', 36), LOOK.disc);
-  b.add('trim', b.drum(r * 0.6, 0.0065, [x, y, z], 'x', 24), LOOK.black);
-  b.add('trim', b.box([0.035, 0.075, 0.05], [x, y + r * 0.45, z - r * 0.72], [0.5, 0, 0], 0.01), LOOK.gold);
+export function brakeDisc(b, x, y, z, r, caliper = LOOK.black) {
+  const ring = turned(b, [[-0.002, r * 0.64], [0.002, r * 0.64], [0.002, r], [-0.002, r], [-0.002, r * 0.64]], 36);
+  b.add('trim', ring.translate(x, y, z), LOOK.disc);
+  for (let i = 0; i < 5; i++) {
+    const [s, c] = [Math.sin(i * TAU / 5), Math.cos(i * TAU / 5)];
+    b.add('trim', b.tube([[x, y + c * 0.025, z + s * 0.025], [x, y + c * r * 0.72, z + s * r * 0.72]], 0.006, 6), LOOK.black);
+  }
+  b.add('trim', b.box([0.045, 0.075, 0.045], [x, y + r * 0.45, z - r * 0.78], [0.5, 0, 0], 0.01), caliper);
 }
 
-export { CLEAR, LOOK, V, loft, patch, plate, ribbon, steps, tint, turned };
+// An open coil spring round a damper, from one point to another.
+export function shock(b, from, to, r, look) {
+  const [p, q] = [V(...from), V(...to)];
+  const put = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(1, 0, 0), q.clone().sub(p).normalize())).setPosition(p);
+  const length = p.distanceTo(q);
+  b.add('trim', turned(b, [[0, r * 0.45], [length, r * 0.45]], 10).applyMatrix4(put), LOOK.steel);
+  b.add('trim', turned(b, steps(0, 1, 18).map((t, i) => [length * (0.12 + t * 0.7), i % 2 ? r : r * 0.72]), 12).applyMatrix4(put), look);
+}
+
+// The number plate, left blank, on its hanger under the tail.
+export function plateHolder(b, y, z, width = 0.2) {
+  b.add('trim', b.box([width, 0.11, 0.004], [0, y, z], [0.3, 0, 0], 0.002), { color: 0xd8d8d2, rough: 0.5 });
+}
+
+export { CLEAR, LOOK, V, inlay, loft, panels, patch, plate, sheet, ribbon, steps, tint, turned };
