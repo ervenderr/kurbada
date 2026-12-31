@@ -284,6 +284,7 @@ function bamboo(seed) {
 
 // `reach` and `most` say how far and how many are drawn as models. `far` thins and widens the cards used beyond that.
 // `radius` keeps plants apart from buildings, `foot` is how far they spread near the ground. `shadow` is only for what throws a shadow worth its cost.
+// `crown` drops leaf sprays seen edge-on.
 export const PLANTS = {
   cogonA: { ...GRASS, make: () => grass('cogonA', { height: 1.5, width: 1.9 }), far: 3, radius: 0.5, foot: 1 },
   cogonB: { ...GRASS, make: () => grass('cogonB', { height: 1.2, width: 2, lean: 0.24 }), far: 3, radius: 0.5, foot: 1.1 },
@@ -300,8 +301,8 @@ export const PLANTS = {
   banana: { ...TREE, make: () => banana(4), radius: 1.6, foot: 1.2, shadow: true },
   coconut: { ...TREE, most: 100, make: () => coconut(8), radius: 1, foot: 0.3, shadow: true },
   bamboo: { ...TREE, most: 100, make: () => bamboo(2), radius: 2, foot: 1, shadow: true },
-  mango: { ...TREE, make: () => tree({ seed: 11, cell: 'glossy', bark: 'barkDark', tall: 8.5, trunk: 0.3, spread: 3.5, clumps: 20, perClump: 24, size: 0.95, thick: 0.24, low: 0.36 }), radius: 2.4, foot: 0.4, shadow: true },
-  narra: { ...TREE, make: () => tree({ seed: 23, cell: 'broad', bark: 'barkDark', tall: 11, trunk: 0.42, spread: 3.7, clumps: 21, perClump: 24, size: 1, thick: 0.22, low: 0.45 }), radius: 2.4, foot: 0.4, shadow: true },
-  ipil: { ...TREE, make: () => tree({ seed: 31, cell: 'feather', bark: 'barkPale', tall: 8, trunk: 0.38, spread: 3.3, clumps: 18, perClump: 20, size: 1.1, thick: 0.13, flat: 0.55, low: 0.5 }), radius: 1.6, foot: 0.3, shadow: true },
-  lauan: { ...TREE, most: 100, make: () => tree({ seed: 47, cell: 'broad', bark: 'barkPale', tall: 17, trunk: 0.62, spread: 4.2, clumps: 21, perClump: 24, size: 1.2, thick: 0.3, low: 0.64 }), radius: 2, foot: 0.5, shadow: true },
+  mango: { ...TREE, make: () => tree({ seed: 11, cell: 'glossy', bark: 'barkDark', tall: 8.5, trunk: 0.3, spread: 3.5, clumps: 20, perClump: 24, size: 0.95, thick: 0.24, low: 0.36 }), radius: 2.4, foot: 0.4, shadow: true, crown: true },
+  narra: { ...TREE, make: () => tree({ seed: 23, cell: 'broad', bark: 'barkDark', tall: 11, trunk: 0.42, spread: 3.7, clumps: 21, perClump: 24, size: 1, thick: 0.22, low: 0.45 }), radius: 2.4, foot: 0.4, shadow: true, crown: true },
+  ipil: { ...TREE, make: () => tree({ seed: 31, cell: 'feather', bark: 'barkPale', tall: 8, trunk: 0.38, spread: 3.3, clumps: 18, perClump: 20, size: 1.1, thick: 0.13, flat: 0.55, low: 0.5 }), radius: 1.6, foot: 0.3, shadow: true, crown: true },
+  lauan: { ...TREE, most: 100, make: () => tree({ seed: 47, cell: 'broad', bark: 'barkPale', tall: 17, trunk: 0.62, spread: 4.2, clumps: 21, perClump: 24, size: 1.2, thick: 0.3, low: 0.64 }), radius: 2, foot: 0.5, shadow: true, crown: true },
 };

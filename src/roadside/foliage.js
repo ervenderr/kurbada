@@ -49,6 +49,12 @@ vec2 across = dFdx(texels), down = dFdy(texels);
 diffuseColor.a *= 1.0 + 0.3 * max(0.0, 0.5 * log2(max(dot(across, across), dot(down, down))));
 diffuseColor.rgb *= vPlant.y * mix(vec3(0.8, 0.86, 0.8), vec3(1.16, 1.05, 0.84), vPlant.x);
 if (vPlant.z < 1.0 && FADE_TEST) discard;`;
+// A flat spray of leaves seen along its edge is a smeared streak, so it is dropped. Bark, which is not green, stays.
+const EDGE = `
+#ifdef CROWN
+float turned = abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition)));
+if (diffuseColor.g > diffuseColor.r * 1.05) diffuseColor.a *= smoothstep(0.08, 0.36, turned);
+#endif`;
 const NOISE = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))';
 // Light under leaves is leaf-coloured, not sky-coloured, and a crown has no sheen of its own.
 const DULL = 'material.specularColor = material.specularColorBlended = vec3(0.0); material.specularF90 = 0.0;';
@@ -64,7 +70,7 @@ const leafLight = (source) => patch(patch(source, 'lights_physical_fragment', DU
 // Leaves are lit the same from both sides.
 const NORMAL = 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;';
 
-function nearMaterials(textures, reach) {
+function nearMaterials(textures, reach, crown) {
   const uniforms = { ...clock, uReach: { value: reach } };
   if (reach < TREE.reach) uniforms.uEye = lowEye;
   const vertex = (shader) => {
@@ -72,11 +78,12 @@ function nearMaterials(textures, reach) {
     shader.vertexShader = patch(patch(shader.vertexShader, 'common', NEAR_HEAD), 'begin_vertex', NEAR_PLACE);
   };
   const material = new THREE.MeshStandardMaterial({ ...textures, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.72, envMapIntensity: 0.9 });
+  if (crown) material.defines.CROWN = '';
   material.onBeforeCompile = (shader) => {
     vertex(shader);
     shader.vertexShader = patch(shader.vertexShader, 'beginnormal_vertex', 'vec3 objectNormal = turn(normal / iShape.xyx); objectNormal.xz -= lean() * objectNormal.y;', { replace: true });
     let f = patch(shader.fragmentShader, 'common', 'varying vec3 vPlant;');
-    f = patch(f, 'alphamap_fragment', LEAF.replace('FADE_TEST', `vPlant.z <= ${NOISE}`));
+    f = patch(f, 'alphamap_fragment', LEAF.replace('FADE_TEST', `vPlant.z <= ${NOISE}`) + EDGE);
     shader.fragmentShader = leafLight(patch(f, 'normal_fragment_begin', NORMAL, { replace: true }));
   };
   const depth = new THREE.MeshDepthMaterial({ ...textures, alphaTest: 0.42, side: THREE.DoubleSide });
@@ -198,16 +205,18 @@ export function createFoliage({ scene, renderer, textures }) {
   const { texture, pictures } = takePictures(renderer, geometries, textures);
   const card = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   const cards = farMaterial(texture);
-  const materials = new Map(); // by reach
+  const materials = new Map(); // by reach, crowns apart
   const pools = NAMES.map((name) => {
-    const { most, reach, shadow } = PLANTS[name];
-    if (!materials.has(reach)) materials.set(reach, nearMaterials(textures, reach));
+    const { most, reach, shadow, crown } = PLANTS[name];
+    const key = `${reach}${crown ? ' crown' : ''}`;
+    if (!materials.has(key)) materials.set(key, nearMaterials(textures, reach, crown));
+    const { material, depth } = materials.get(key);
     const place = new Float32Array(most * 4);
     const shape = new Float32Array(most * 4);
     const geometry = instanced(geometries[name], { iPlace: place, iShape: shape }, 0);
     for (const a of ['iPlace', 'iShape']) geometry.attributes[a].setUsage(THREE.DynamicDrawUsage);
-    const mesh = new THREE.Mesh(geometry, materials.get(reach).material);
-    mesh.customDepthMaterial = materials.get(reach).depth;
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.customDepthMaterial = depth;
     Object.assign(mesh, { name, frustumCulled: false, castShadow: !!shadow, receiveShadow: true });
     const pool = { name, most, reach, place, shape, geometry, mesh, count: 0, shaded: 0 };
     // The nearest are stored first, and only those are drawn into the shadow map.
