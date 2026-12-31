@@ -43,7 +43,8 @@ export function* scatter(route, plan, { index, from, to }) {
     let slope = FLAT;
     if (PLANTS[name].reach !== TREE.reach) {
       const [gx, gz] = [(route.groundHeight(x + 0.6, z) - y) / 0.6, (route.groundHeight(x, z + 0.6) - y) / 0.6];
-      slope = packSlope(gx, gz);
+      const give = name === 'fern' || name === 'gabi' ? 0.45 : 1; // single large leaves would look stretched
+      slope = packSlope(gx * give, gz * give);
       if (name === 'vines') yaw = Math.atan2(-gx, -gz) + rnd.range(-0.5, 0.5); // they grow down the bank
     }
     const plant = { name, slot: Math.max(0, Math.min(Math.ceil((to - from) / SLOT) - 1, Math.floor((s - from) / SLOT))), x, y: y - sink, z, scale, high, yaw, tint: Math.min(1, Math.max(0, patches(x + 900, z, 37) * 0.7 + rnd() * 0.3)), slope };
@@ -77,7 +78,7 @@ export function* scatter(route, plan, { index, from, to }) {
         else if (roll > 0.62) name = 'cogonB';
         const scale = size * (name === 'fern' && !verge ? 1.5 : 1.12);
         d = Math.max(d, (lie.ditch ? 6.2 : CLEAR) + PLANTS[name].foot * scale + 0.05);
-        put(name, s + rnd.range(-0.5, 0.5), side * d, { scale, high: size * (name === 'fern' ? 1.3 : 1), radius: 0.12 });
+        put(name, s + rnd.range(-0.5, 0.5), side * d, { scale, high: size * (name === 'fern' ? 1.3 : 1), radius: 0.12, sink: 0.05 });
       }
       if (++work % 3 === 0) yield;
     }

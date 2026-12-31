@@ -90,7 +90,7 @@ vec3 wide = right * position.x * iPlace.w;
 transformed = iPlace.xyz + wide + vec3(0.0, position.y * iShape.x + dot(lean(), wide.xz), 0.0);
 vMapUv = iRect.xy + vec2(position.x + 0.5, position.y) * iRect.zw;
 vAlphaMapUv = vMapUv;
-vCard = vec2(abs(position.x) * 2.0, position.y);
+vCard = vec2(position.x * 2.0, position.y);
 float gone = iShape.z > 0.0 ? smoothstep(iShape.z - ${FADE.toFixed(1)}, iShape.z, distance(iPlace.xz, uEye.xz)) : 1.0;
 vPlant = vec3(iShape.y, 1.0, gone);
 if (gone <= 0.0) transformed = vec3(0.0, -1.0e5, 0.0);`;
@@ -107,7 +107,7 @@ function farMaterial(map) {
     shader.vertexShader = patch(g, 'begin_vertex', FAR_PLACE.replace('vec2 toward = normalize(uEye.xz - iPlace.xz + 0.001);', ''));
     let f = patch(shader.fragmentShader, 'common', 'varying vec3 vPlant;\nvarying vec2 vCard;');
     // small mip levels mix in the picture next door, so the empty rim is cut off
-    f = patch(f, 'alphamap_fragment', `if (max(vCard.x, vCard.y) > ${(1 - RIM / 2).toFixed(3)}) discard; diffuseColor.a = texture2D(map, vMapUv).a;${LEAF.replace('FADE_TEST', `1.0 - vPlant.z > ${NOISE}`)}`, { replace: true });
+    f = patch(f, 'alphamap_fragment', `if (max(abs(vCard.x), vCard.y) > ${(1 - RIM / 2).toFixed(3)}) discard; diffuseColor.a = texture2D(map, vMapUv).a;${LEAF.replace('FADE_TEST', `1.0 - vPlant.z > ${NOISE}`)}`, { replace: true });
     shader.fragmentShader = dull(patch(f, 'normal_fragment_begin', NORMAL, { replace: true }));
   };
   return material;
