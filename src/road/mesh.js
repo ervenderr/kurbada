@@ -178,6 +178,13 @@ export function* buildGround(route, squares, every) {
 }
 
 // Everything outside the corridor: 32 m squares, then 64 m, then 128 m beyond the survey. One piece per block.
+// Roughly how far a point is from the road, good to 50 m once it is a few hundred metres away.
+function awayFrom(line, x, z) {
+  let best = Infinity;
+  for (let i = 0; i < line.count; i += 25) best = Math.min(best, (line.X[i] - x) ** 2 + (line.Z[i] - z) ** 2);
+  return Math.sqrt(best);
+}
+
 export function* buildFar(route) {
   const { land, grid, line } = route;
   const inside = (x, z) => x >= grid.x && x + FAR.cell <= grid.x + (grid.cols - 1) * grid.dx && z >= grid.z && z + FAR.cell <= grid.z + (grid.rows - 1) * grid.dz;
@@ -186,9 +193,7 @@ export function* buildFar(route) {
     if (!inside(x, z)) return FAR.cell;
     const k = `${x},${z}`;
     if (!sizes.has(k)) {
-      let near = false;
-      for (let i = 0; i < line.count && !near; i += 25) near = Math.hypot(line.X[i] - x - FAR.cell / 2, line.Z[i] - z - FAR.cell / 2) < FAR.coarse;
-      sizes.set(k, near ? cell : cell * 2);
+      sizes.set(k, awayFrom(line, x + FAR.cell / 2, z + FAR.cell / 2) < FAR.coarse ? cell : cell * 2);
     }
     return sizes.get(k);
   };
@@ -200,7 +205,7 @@ export function* buildFar(route) {
           const size = sizeAt(x, z);
           const n = FAR.cell / size;
           const edge = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([a, b]) => sizeAt(x + a * FAR.cell, z + b * FAR.cell) !== size);
-          for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) addFar(out, land, bx, bz, x + a * size, z + b * size, size, edge);
+          for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) addFar(out, route, bx, bz, x + a * size, z + b * size, size, edge);
         }
         yield null;
       }
@@ -209,7 +214,7 @@ export function* buildFar(route) {
   }
 }
 
-function addFar(out, land, ox, oz, x, z, size, flaps) {
+function addFar(out, { land, line }, ox, oz, x, z, size, flaps) {
   const i = x / cell;
   const j = z / cell;
   if (size === cell && land.inCorridor(i, j)) return;
@@ -223,7 +228,7 @@ function addFar(out, land, ox, oz, x, z, size, flaps) {
     const l = Math.hypot(nx, 1, nz);
     out.position.push(cx - ox, h, cz - oz);
     out.normal.push(nx / l, 1 / l, nz / l);
-    out.extra.ground.push(200, 0);
+    out.extra.ground.push(awayFrom(line, cx, cz), 0);
     at.set(k, out.position.length / 3 - 1);
     return out.position.length / 3 - 1;
   };
@@ -234,7 +239,7 @@ function addFar(out, land, ox, oz, x, z, size, flaps) {
       const { position: P, normal: M } = out;
       P.push(P[c * 3], P[c * 3 + 1] - size / 4, P[c * 3 + 2]);
       M.push(M[c * 3], M[c * 3 + 1], M[c * 3 + 2]);
-      out.extra.ground.push(200, 0);
+      out.extra.ground.push(out.extra.ground[c * 2], 0);
       return P.length / 3 - 1;
     });
     out.index.push(p, q, low[0], q, low[1], low[0]);
