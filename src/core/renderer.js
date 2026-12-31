@@ -1,70 +1,68 @@
 import * as THREE from 'three';
-import { Sky } from 'three/addons/objects/Sky.js';
 import {
   EffectComposer, RenderPass, EffectPass, BloomEffect, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
 import { RENDER } from '../config.js';
+import { SUN_DIR, installHaze, paintSky } from './sky.js';
 
-const SUN_DIR = new THREE.Vector3(0.5, 0.62, 0.42).normalize(); // mid-afternoon
+export const SHADOW_ONLY = 2; // layer of objects that cast a shadow but are not drawn
 
-function buildSky(size, { rayleigh, turbidity }) {
-  const sky = new Sky();
-  sky.scale.setScalar(size);
-  const u = sky.material.uniforms;
-  Object.assign(u.turbidity, { value: turbidity }); // haze
-  Object.assign(u.rayleigh, { value: rayleigh });
-  Object.assign(u.mieCoefficient, { value: 0.004 });
-  Object.assign(u.mieDirectionalG, { value: 0.8 });
-  Object.assign(u.cloudCoverage, { value: 0.45 });
-  u.sunPosition.value.copy(SUN_DIR);
-  return sky;
-}
+
+installHaze();
+
+const LIGHT = {
+  sun: 6.2,
+  sunColor: 0xfff0d8,
+  sky: 0.62, // strength of the light and reflections from the sky
+  ground: 0x3d4a2c, // sunlit slopes seen from above, for light from below
+  exposure: 0.62,
+  haze: 0.00021, // per metre
+  shadowRange: 55, // metres each way from the middle of the shadow map
+  shadowAhead: 38, // the middle lies this far in front of the rider
+};
 
 export function createRenderer(container) {
   // antialias off: SMAA runs in the post chain, so MSAA would be wasted work
   const renderer = new THREE.WebGLRenderer({ antialias: false, stencil: false, depth: false, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMappingExposure = RENDER.exposure;
+  renderer.toneMappingExposure = LIGHT.exposure;
   renderer.info.autoReset = false; // the composer draws several times per frame; count them all
+  renderer.prepasses = []; // extra pictures drawn before the frame, such as mirrors; here so the benchmark counts them
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(RENDER.haze, RENDER.hazeDensity);
+  scene.fog = new THREE.FogExp2(0xffffff, LIGHT.haze); // colours come from sky.js
   const camera = new THREE.PerspectiveCamera(RENDER.fov, 1, RENDER.near, RENDER.far);
-  const sky = buildSky(RENDER.far * 0.9, { rayleigh: 1.1, turbidity: 7 });
-  scene.add(sky);
+  const sky = paintSky(renderer, { ground: LIGHT.ground });
+  scene.background = sky.texture;
+  scene.environment = sky.light;
+  scene.environmentIntensity = LIGHT.sky;
 
-  // Light and reflections come from the same sky, with sunlit ground below the horizon.
-  const lightScene = new THREE.Scene();
-  const lightSky = buildSky(400, { rayleigh: 0.35, turbidity: 9 }); // less blue, or shaded streets turn navy
-  lightSky.material.uniforms.showSunDisc.value = 0; // the sun is its own light; twice would blow out reflections
-  const bounce = new THREE.Mesh(
-    new THREE.CircleGeometry(180, 32).rotateX(-Math.PI / 2).translate(0, -12, 0),
-    new THREE.MeshBasicMaterial({ color: RENDER.groundBounce }),
-  );
-  lightScene.add(lightSky, bounce);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(lightScene, 0, 0.1, 1000).texture;
-  scene.environmentIntensity = RENDER.skyLight;
-  pmrem.dispose();
-
-  const sun = new THREE.DirectionalLight(0xffe9cc, RENDER.sunLight);
-  const r = RENDER.shadowRange;
+  const sun = new THREE.DirectionalLight(LIGHT.sunColor, LIGHT.sun);
+  const r = LIGHT.shadowRange;
   sun.castShadow = true;
   sun.shadow.mapSize.set(RENDER.shadowSize, RENDER.shadowSize);
   Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 500 });
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.05;
+  sun.shadow.camera.layers.enable(SHADOW_ONLY);
+  sun.shadow.bias = -0.0003;
+  sun.shadow.normalBias = 0.04;
   scene.add(sun, sun.target);
 
-  // Shadows only cover the area around the player. Moving in coarse steps stops the edges shimmering.
+  // Shadows cover the road in front of the rider. The map moves by whole texels, or its edges would shimmer.
+  const across = new THREE.Vector3(0, 1, 0).cross(SUN_DIR).normalize();
+  const upward = SUN_DIR.clone().cross(across);
+  const texel = (2 * r) / RENDER.shadowSize;
+  const ahead = new THREE.Vector3();
   function follow(pos) {
-    const snap = 4;
-    sun.target.position.set(...[pos.x, pos.y, pos.z].map((v) => Math.round(v / snap) * snap));
-    sun.position.copy(SUN_DIR).multiplyScalar(250).add(sun.target.position);
-    sky.position.copy(pos);
+    camera.getWorldDirection(ahead).setY(0).normalize().multiplyScalar(LIGHT.shadowAhead);
+    const at = sun.target.position.copy(pos).add(ahead);
+    for (const axis of [across, upward]) {
+      const d = at.dot(axis);
+      at.addScaledVector(axis, Math.round(d / texel) * texel - d);
+    }
+    sun.position.copy(SUN_DIR).multiplyScalar(250).add(at);
   }
 
   // Contact shadows -> glow on bright reflections -> film-like tone curve -> smooth edges.
@@ -96,6 +94,7 @@ export function createRenderer(container) {
   }
   function draw(dt) {
     renderer.info.reset();
+    for (const pass of renderer.prepasses) pass(dt);
     composer.render(dt);
   }
 
