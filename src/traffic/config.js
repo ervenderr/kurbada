@@ -5,16 +5,16 @@ const kmh = (v) => v / 3.6;
 // share: how common. speed: what they like to ride at on a clear flat road. accel, brake: comfortable, headway and gap:
 // to the vehicle in front. side: sideways m/s² they accept in bends. climb and descend: how much slopes slow them.
 // lane: where in the lane they ride. passes: 'any' filters and overtakes, 'clear' overtakes with a clear view,
-// 'stopped' only goes round what stands still. stops: [metres between, seconds] of picking up passengers.
+// 'slow' only what hardly moves. stops: [metres between, seconds] of picking up passengers.
 export const KINDS = {
   motorcycle: { share: 0.5, models: { scooter: 4, scooterBox: 2, underbone: 4, underbonePair: 2, sport: 3 }, speed: [kmh(44), kmh(68)], accel: 2.3, brake: 2.4, headway: 0.9, gap: 1.6, side: 3.6, climb: 1.5, descend: 0.5, lane: [1.1, 2.7], passes: 'any', patience: 0.6 },
-  tricycle: { share: 0.08, models: { tricycle: 1 }, speed: [kmh(22), kmh(30)], accel: 0.9, brake: 1.8, headway: 1.2, gap: 2, side: 1.6, climb: 8, descend: 1, lane: [2.2, 2.6], passes: 'stopped', patience: 3, stops: [[350, 900], [5, 10]] },
-  jeepney: { share: 0.12, models: { jeepney: 1 }, speed: [kmh(33), kmh(43)], accel: 0.9, brake: 1.6, headway: 1.3, gap: 2.4, side: 1.9, climb: 9, descend: 2, lane: [1.75, 2], passes: 'stopped', patience: 3, stops: [[300, 900], [6, 13]] },
+  tricycle: { share: 0.08, models: { tricycle: 1 }, speed: [kmh(22), kmh(30)], accel: 0.9, brake: 1.8, headway: 1.2, gap: 2, side: 1.6, climb: 8, descend: 1, lane: [2.2, 2.6], passes: 'slow', patience: 3, stops: [[350, 900], [5, 10]] },
+  jeepney: { share: 0.12, models: { jeepney: 1 }, speed: [kmh(33), kmh(43)], accel: 0.9, brake: 1.6, headway: 1.3, gap: 2.4, side: 1.9, climb: 9, descend: 2, lane: [1.75, 2], passes: 'slow', patience: 3, stops: [[300, 900], [6, 13]] },
   sedan: { share: 0.1, models: { sedan: 1 }, speed: [kmh(44), kmh(60)], accel: 1.6, brake: 2, headway: 1.2, gap: 2.4, side: 2.7, climb: 1.5, descend: 0.5, lane: [1.65, 1.9], passes: 'clear', patience: 2.5 },
   suv: { share: 0.08, models: { suv: 1 }, speed: [kmh(46), kmh(64)], accel: 1.6, brake: 2, headway: 1.2, gap: 2.4, side: 2.6, climb: 1, descend: 0.5, lane: [1.65, 1.9], passes: 'clear', patience: 2 },
   pickup: { share: 0.05, models: { pickup: 1 }, speed: [kmh(44), kmh(60)], accel: 1.4, brake: 2, headway: 1.2, gap: 2.4, side: 2.4, climb: 1.5, descend: 0.7, lane: [1.65, 1.9], passes: 'clear', patience: 2.5 },
-  truck: { share: 0.05, models: { truck: 1 }, speed: [kmh(34), kmh(44)], accel: 0.6, brake: 1.5, headway: 1.5, gap: 2.8, side: 1.5, climb: 14, descend: 4, lane: [1.75, 1.9], passes: 'stopped', patience: 5 },
-  bus: { share: 0.02, models: { bus: 1 }, speed: [kmh(38), kmh(48)], accel: 0.7, brake: 1.5, headway: 1.5, gap: 2.8, side: 1.6, climb: 7, descend: 3, lane: [1.75, 1.85], passes: 'stopped', patience: 5, stops: [[600, 1500], [8, 14]] },
+  truck: { share: 0.05, models: { truck: 1 }, speed: [kmh(34), kmh(44)], accel: 0.6, brake: 1.5, headway: 1.5, gap: 2.8, side: 1.5, climb: 14, descend: 4, lane: [1.75, 1.9], passes: 'slow', patience: 5 },
+  bus: { share: 0.02, models: { bus: 1 }, speed: [kmh(38), kmh(48)], accel: 0.7, brake: 1.5, headway: 1.5, gap: 2.8, side: 1.6, climb: 7, descend: 3, lane: [1.75, 1.85], passes: 'slow', patience: 5, stops: [[600, 1500], [8, 14]] },
 };
 
 export const TRAFFIC = {

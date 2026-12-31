@@ -6,6 +6,7 @@ import { KINDS, PLAYER, TRAFFIC } from './config.js';
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const LANE_LEFT = 0.05; // closer to the centre line than this counts as using the other lane
 const TOO_FAR_LEFT = -2.3;
+const SLOW = 7; // m/s, the fastest that heavy vehicles overtake
 const THINK = 0.12; // seconds between decisions
 const passSpeed = (k) => (k.passes === 'any' ? 7 : 9); // m/s quicker than whoever is being passed
 
@@ -103,15 +104,16 @@ export function createDriver({ guide, roadEdge, random, say }) {
       const dx = (o.s - v.s) * v.dir;
       const at = o.offset * v.dir;
       if (Math.abs(dx) < v.half.z + o.half.z + 0.3 && (at - v.lat) * (at - lat) < 0) return null; // somebody is in between
-      const there = Math.min(Math.abs(at - lat), Math.abs((o.goal ?? o.lat) - lat)) < v.wide + o.wide + 0.2;
+      const bound = Math.abs(o.latSpeed ?? 0) > 0.05 ? o.goal : at; // one that wants to go there but cannot must not hold us up as well
+      const there = Math.min(Math.abs(at - lat), Math.abs(bound - lat)) < v.wide + o.wide + 0.2;
       if (!there) continue;
       if (dx > 0 && dx < need + 15 && (!filters || o.vel * v.dir < vel + 1)) return null;
       const faster = o.vel * v.dir - v.speed;
       if (dx <= 0 && -dx - v.half.z - o.half.z < (faster > 0.5 ? 3 + faster * 2.5 : 0.3)) return null; // being overtaken
     }
     const over = LANE_LEFT - (lat - v.wide); // metres into the other lane
-    // Behind something that stands still, drivers lose patience and edge out with less of a view.
-    const trust = vel < 0.5 ? Math.max(0.25, 1 - Math.max(0, v.held - 10) / 15) : 1;
+    // Drivers lose patience and edge out with less of a view, sooner behind something that stands still.
+    const trust = vel < 0.5 ? Math.max(0.25, 1 - Math.max(0, v.held - 10) / 15) : Math.max(0.5, 1 - Math.max(0, v.held - 15) / 60);
     if (!clearOfOncoming(v, others, lat, time, distance, 10 + v.speed * 0.6, trust)) return null;
     if (over > (filters ? 0.65 : 0) && guide.sight(v.s, v.dir) < distance + 13 * time * trust * (filters ? 0.6 : 0.9)) return null;
     return { over: lead, lat, side: Math.sign(lead.offset * v.dir - lat), trust, abort: false, wait: false, since: 0, encroaches: over > 0 };
@@ -119,13 +121,14 @@ export function createDriver({ guide, roadEdge, random, say }) {
 
   function planPass(v, k, others, lead) {
     const vel = lead.vel * v.dir;
-    if (k.passes === 'stopped' && vel > 0.6) return null;
+    if (k.passes === 'slow' && vel > SLOW) return null;
     const room = (k.passes === 'any' ? 0.4 : 0.55) + (lead === others.player ? PLAYER.room : 0);
     const reach = lead.wide + v.wide + room;
     const at = lead.offset * v.dir;
     const left = attempt(v, k, others, lead, Math.min(at - reach, Math.max(v.cruise, v.lat)));
     if (left) return left;
-    return k.passes === 'any' && vel < 3 && !lead.stop && lead !== others.player ? attempt(v, k, others, lead, at + reach) : null;
+    const right = k.passes === 'any' && !lead.stop && vel < (lead === others.player ? 0.5 : 3); // he may be about to pull over
+    return right ? attempt(v, k, others, lead, at + reach) : null;
   }
 
   // The nearest vehicle ahead in the lane this driver belongs in.
@@ -167,17 +170,18 @@ export function createDriver({ guide, roadEdge, random, say }) {
       return undefined;
     }
     const room = (k.passes === 'any' ? 0.4 : 0.55) + (over === others.player ? PLAYER.room : 0);
-    if (dx > -over.half.z) pass.lat = over.offset * v.dir - pass.side * (over.wide + v.wide + room);
+    if (dx > -over.half.z) pass.lat = Math.min(edgeOf(v), over.offset * v.dir - pass.side * (over.wide + v.wide + room));
     const gain = Math.max(1, Math.max(v.speed, freeSpeed(v)) - vel);
     const need = dx + over.half.z + v.half.z + 4;
     const time = need / gain;
     const clear = pass.lat >= TOO_FAR_LEFT && clearOfOncoming(v, others, pass.lat, time, vel * time + need, 6, pass.trust);
     if (vel < 0.5) { // nothing to drop back behind: hold still until it is clear, then finish
       pass.wait = !clear && clearBy > 0 && dx > 0;
-      if (pass.wait && pass.since > 8 && clearBy > 1.5) endPass(v, 2);
+      const stuck = pass.since > 8 && v.speed < 0.1;
+      if (stuck && (pass.wait ? clearBy > 1.5 : Math.abs(pass.lat - v.lat) > 0.2)) endPass(v, 2);
     } else {
       pass.wait = false;
-      pass.abort = behind && (!clear || (pass.since > 5 && v.speed < vel + 0.5));
+      pass.abort = (behind && !clear) || (dx > -over.half.z && pass.since > 5 && v.speed < vel + 0.5);
     }
     return undefined;
   }
@@ -214,6 +218,12 @@ export function createDriver({ guide, roadEdge, random, say }) {
     if (v.stop.left && (v.speed > 4 || v.stop.late > 20)) v.stop = null;
   }
 
+  // Close behind a slower one and going no faster than it.
+  const heldUp = (v, lead) => {
+    const vel = lead.vel * v.dir;
+    return v.speed < vel + 0.5 && vel < freeSpeed(v) - 1.2 && (lead.s - v.s) * v.dir - v.half.z - lead.half.z < 12 + 2.5 * v.speed;
+  };
+
   function decide(v, k, others) {
     if (k.stops) serve(v, k, others);
     v.pass ??= besides(v, others);
@@ -221,7 +231,7 @@ export function createDriver({ guide, roadEdge, random, say }) {
       continuePass(v, k, others);
       // Held up beside one vehicle by the next: go round that one too.
       const { lead } = v;
-      if (v.pass && lead && lead !== v.pass.over && v.speed < 0.5 && lead.vel * v.dir < 0.5) {
+      if (v.pass && lead && lead !== v.pass.over && heldUp(v, lead)) {
         v.held += THINK;
         v.pass = planPass(v, k, others, lead) ?? v.pass;
       }
@@ -251,6 +261,9 @@ export function createDriver({ guide, roadEdge, random, say }) {
     const light = k.passes === 'any';
     let cap = Math.min(light ? 2.1 : 1.35, v.speed * (light ? 0.5 : 0.35));
     if (v.speed < 1 && (v.pass || v.evading || v.lat < v.cruise - 0.4)) cap = Math.max(cap, 0.45); // edging round
+    // The corners swing out when a vehicle turns, so close to the edge it turns gently.
+    const room = roadEdge - v.lat - v.half.x - (v.half.z ** 2 * Math.abs(v.curve)) / 2;
+    if (room < v.half.z * 0.5) cap = Math.min(cap, Math.max(0.1, (Math.max(v.speed, 1.5) * room) / v.half.z));
     let wish = clamp((v.goal - v.lat) * 1.2, -cap, cap);
     const side = Math.sign(wish);
     if (Math.abs(v.goal - v.lat) > 0.02) {
