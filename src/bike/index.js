@@ -7,11 +7,13 @@ import { clamp, mix, settle, smooth, toward, wrap } from './math.js';
 
 const VIEW_ANGLES = ['yaw', 'lean', 'pitch'];
 const AXES = ['x', 'y', 'z'];
+const ROAD_DRAWN = 8; // metres either side of the centre line that route.place covers
 
 export function create(ctx) {
   const { route, input, events } = ctx;
   const p = {}; // the road under the bike
   const coming = {}; // and a little further on
+  const under = {}; // the surface at the wheels
   const drivetrain = createDrivetrain();
   const lean = { x: 0, v: 0 }; // without the shaking that bike.lean shows
   const heave = { x: 0, v: 0 };
@@ -79,9 +81,11 @@ export function create(ctx) {
   }
 
   function moveHands(dt) {
-    const goal = input.steer || restingHand();
-    const pressing = Math.abs(goal) > Math.abs(hand) && goal * hand >= 0;
-    const speed = mix(...(pressing ? HANDS.tip : HANDS.lift), Math.abs(hand));
+    const rest = restingHand();
+    const goal = input.steer || rest;
+    const away = hand - rest;
+    const tipping = input.steer !== 0 && (goal - hand) * away >= 0;
+    const speed = mix(...(tipping ? HANDS.tip : HANDS.lift), Math.min(1, Math.abs(away)));
     hand = toward(hand, goal, speed * (bike.spec.agility / bike.spec.maxLean) * dt);
     bike.throttle = toward(bike.throttle, input.throttle, (input.throttle > bike.throttle ? HANDS.throttleOn : HANDS.throttleOff) * dt);
     bike.brake = toward(bike.brake, input.brake, (input.brake > bike.brake ? HANDS.brakeOn : HANDS.brakeOff) * dt);
@@ -191,7 +195,11 @@ export function create(ctx) {
     bike.lean = lean.x + sway + shake;
   }
 
-  const groundY = () => (bike.surface === 'ground' ? route.groundHeight(bike.position.x, bike.position.z) : p.y);
+  // The surface as drawn: crowned and banked, so not the centre line's height.
+  function groundY() {
+    if (Math.abs(bike.offset) > ROAD_DRAWN) return route.groundHeight(bike.position.x, bike.position.z);
+    return route.place(bike.s, bike.offset, under).y;
+  }
 
   function leftTheRoad() {
     if (bike.surface !== 'ground') return false;

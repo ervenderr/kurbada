@@ -26,12 +26,14 @@ export function touchedVehicle(bike, vehicles) {
   return null;
 }
 
-// Barriers are { from, to, offset }: metres along the road, and how far right of the centre line the rail stands.
+// Barriers are { from, to, side, offset }, sorted by `from`: metres along the road, and how far right of the centre line
+// the rail's face is.
 // Returns the offset that keeps the bike on the side it came from, or null when it touches nothing.
 export function touchedBarrier(barriers, s, offset, was) {
   if (!barriers) return null;
   for (const b of barriers) {
-    if (s < b.from || s > b.to) continue;
+    if (b.from > s) break;
+    if (b.to < s) continue;
     const side = was < b.offset ? -1 : 1;
     if ((offset - b.offset) * side < half.x) return b.offset + side * half.x;
   }
