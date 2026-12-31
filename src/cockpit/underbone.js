@@ -91,7 +91,7 @@ function buildBody(b, rig) {
   b.both('paint', panels(b, flank, [0, 5], [0, 2], { along: 4 }));
   b.both('trim', inlay(b, flank, [[0.3, 1.5], [2.4, 1.62], [2.2, 2], [0.1, 2]], 0.003), DARK);
   b.both('trim', inlay(b, flank, [[2.2, 1.1], [4.4, 1.08], [4.2, 1.3], [2.5, 1.35]], 0.003), { color: 0xd9dee2, rough: 0.3 });
-  markOn(b, 'raider', flank, [[0.25, 1.5], [1.9, 1.62], [1.9, 1.08], [0.25, 1.02]]);
+  markOn(b, 'underboneName', flank, [[0.25, 1.5], [1.9, 1.62], [1.9, 1.08], [0.25, 1.02]]);
   const key = facing([0, 0.882, 0.4], [0, 0.86, -0.5]);
   b.add('trim', b.drum(0.017, 0.008, [0, 0, 0.002], 'z', 28, 0.94).applyMatrix4(key), LOOK.black);
   b.add('trim', b.drum(0.01, 0.004, [0, 0, 0.007], 'z', 24).applyMatrix4(key), LOOK.steel);

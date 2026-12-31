@@ -130,7 +130,7 @@ function buildTank(b) {
   b.both('paint', panels(b, shoulder, [0, 4], [0, 2], { along: 5 }));
   b.both('trim', inlay(b, shoulder, [[0.25, 1.4], [2.2, 1.5], [1.7, 2], [0.1, 2]], 0.004), DARK);
   b.both('trim', inlay(b, shoulder, [[0.3, 1.27], [2.5, 1.35], [2.4, 1.42], [0.3, 1.37]], 0.004), LOOK.alloy);
-  markOn(b, 'dominar', shoulder, [[1.2, 0.95], [2.75, 0.95], [2.7, 0.42], [1.2, 0.5]]);
+  markOn(b, 'bigName', shoulder, [[1.2, 0.95], [2.75, 0.95], [2.7, 0.42], [1.2, 0.5]]);
   // Console down the middle: the small screen, then the filler cap.
   b.add('trim', loft(b, 'z', [[0.16, 0, 0.972, 0.03, 0.012, 3], [0.26, 0, 0.99, 0.05, 0.016, 3], [0.38, 0, 0.994, 0.062, 0.016, 3], [0.5, 0, 0.966, 0.06, 0.016, 3], [0.54, 0, 0.945, 0.04, 0.012, 3]], { around: 24, along: 4 }), DARK);
   b.add('trim', six(0.062, 0.028, 0.012, 0.003).translate(0, 0, -0.002).applyMatrix4(TANK), LOOK.gloss);

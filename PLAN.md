@@ -39,7 +39,7 @@ OpenStreetMap has only 639 buildings in the wider area, 4 fuel stops or restaura
 | 9 | Streaming | Full 10 km ride: no hitch over 50 ms, and memory flat after the first 2 km |
 | 10 | Errors | None in the console over the full ride |
 | 11 | Look | Five fixed viewpoints, each scored 7/10 or more by an agent that built none of it: road, plants, cockpit, light, "reads as a Philippine mountain road" |
-| 12 | Real bikes | Honda Click125, Suzuki Raider R150 Fi and Kawasaki Dominar 400: published specs matched, each recognisable without its label (7/10 or more), engine sound measured against the real engine's firing rate and character. Added 2026-12-31 at your request |
+| 12 | Real bikes | Modelled on the Honda Click125, Suzuki Raider R150 Fi and Kawasaki Dominar 400 under invented names (Tikling 125, Siklab 150, Kalakian 400): published specs matched, each recognisable without its label (7/10 or more), engine sound measured against the real engine's firing rate and character. Added 2026-12-31 at your request |
 
 Check 11 is an opinion. You make the final call on look and riding feel.
 
@@ -99,7 +99,7 @@ Checkers never fix. Builders never grade their own work.
 | Photo-real look is limited by code-built bikes and plants | Free scanned plants and surfaces (Poly Haven, CC0); the cockpit gets the most detail because it is always on screen |
 | Dense plants are the likeliest cause of lag | Instancing and far versions from the start; benchmark after every merge |
 | Lean feels wrong even when the maths passes | You try it in step 5; tuning values sit in one file |
-| Licences | Visible "© OpenStreetMap contributors" and Copernicus credit; the three bikes' real names as plain text, no logos; every other brand invented |
+| Licences | Visible "© OpenStreetMap contributors" and Copernicus credit; every brand invented, the bikes too |
 
 ## What approving this allows
 

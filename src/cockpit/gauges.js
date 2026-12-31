@@ -183,7 +183,7 @@ export function createScreen(kind) {
 }
 
 // Small printed marks shared by all bikes: [x, y, width, height] in the picture.
-export const MARKS = { horn: [0, 0, 128, 128], turn: [128, 0, 128, 128], beam: [256, 0, 128, 128], stop: [384, 0, 128, 128], start: [512, 0, 128, 128], fluid: [0, 128, 320, 160], dominar: [0, 300, 512, 128], raider: [512, 300, 512, 128], click: [0, 440, 512, 128], fuel: [512, 128, 384, 150], tyre: [512, 440, 400, 120] };
+export const MARKS = { horn: [0, 0, 128, 128], turn: [128, 0, 128, 128], beam: [256, 0, 128, 128], stop: [384, 0, 128, 128], start: [512, 0, 128, 128], fluid: [0, 128, 320, 160], bigName: [0, 300, 512, 128], underboneName: [512, 300, 512, 128], click: [0, 440, 512, 128], fuel: [512, 128, 384, 150], tyre: [512, 440, 400, 120] };
 export function markSheet() {
   const { g, texture } = canvas(1024, 1024);
   g.strokeStyle = g.fillStyle = '#e8e8e4';
@@ -209,10 +209,10 @@ export function markSheet() {
   label(g, 'SEALED CONTAINER', 160, 250, 27, '#d8d8d4', 'center');
   g.save();
   g.transform(1, 0, -0.2, 1, 0, 0);
-  // Names in plain lettering, not the makers' own.
-  label(g, 'DOMINAR 400', 330, 388, 68, '#e4e7e9', 'center', 800);
-  label(g, 'RAIDER R150 Fi', 850, 384, 60, '#f2f5f7', 'center', 900);
-  label(g, 'Click125', 358, 534, 104, '#17191c', 'center', 800);
+  // Invented names: no maker's name or logo appears in the game.
+  label(g, 'KALAKIAN 400', 330, 388, 68, '#e4e7e9', 'center', 800);
+  label(g, 'SIKLAB 150', 850, 384, 60, '#f2f5f7', 'center', 900);
+  label(g, 'Tikling 125', 358, 534, 104, '#17191c', 'center', 800);
   g.restore();
   label(g, 'UNLEADED ONLY', 704, 180, 40, '#e8e8e4', 'center', 700);
   label(g, 'RON 91 OR HIGHER', 704, 226, 34, '#d8d8d4', 'center');

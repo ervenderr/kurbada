@@ -1,4 +1,4 @@
-// Three real bikes, with the makers' figures for the Philippine models. What the makers do not publish is marked "estimate".
+// Invented names on the figures of three real Philippine models: Click125, Raider R150 Fi and Dominar 400. What the makers do not publish is marked "estimate".
 // topSpeed in m/s; to60 is seconds from 0 to 60 km/h on the flat. maxLean in radians, brake in m/s². seat is the height of
 // the rider's eyes, seatHeight that of the seat itself.
 // engine.curve is [rpm, Nm] at full throttle, through the published torque and power peaks; the rest of it is an estimate.
@@ -6,7 +6,7 @@
 // topSpeed and to60 are kept by reach and dragArea: test/bike.test.js measures them. Change one, tune the other.
 export const BIKES = {
   scooter: {
-    name: 'Honda Click125', cc: 124.9, mass: 111, wheelbase: 1.28, seatHeight: 0.769,
+    name: 'Tikling 125', cc: 124.9, mass: 111, wheelbase: 1.28, seatHeight: 0.769,
     topSpeed: 100 / 3.6, to60: 6.3, // estimates
     seat: 1.32, brake: 7, maxLean: 0.72, cgHeight: 0.58, grip: 1.02, dragArea: 0.455, agility: 1.1, dive: 0.0095,
     engine: {
@@ -16,7 +16,7 @@ export const BIKES = {
     },
   },
   underbone: {
-    name: 'Suzuki Raider R150 Fi', cc: 147.3, mass: 109, wheelbase: 1.28, seatHeight: 0.765,
+    name: 'Siklab 150', cc: 147.3, mass: 109, wheelbase: 1.28, seatHeight: 0.765,
     topSpeed: 135 / 3.6, to60: 4.3, // estimates
     seat: 1.36, brake: 7.5, maxLean: 0.8, cgHeight: 0.6, grip: 1.14, dragArea: 0.345, agility: 1, dive: 0.0075,
     engine: {
@@ -26,7 +26,7 @@ export const BIKES = {
     },
   },
   big: {
-    name: 'Kawasaki Dominar 400', cc: 373, seatHeight: 0.8, // the seat, mass and wheelbase are estimates
+    name: 'Kalakian 400', cc: 373, seatHeight: 0.8, // the seat, mass and wheelbase are estimates
     mass: 187, wheelbase: 1.453, topSpeed: 155 / 3.6, to60: 3.5, // estimates; with 40 PS, 262 kg with the rider and a gear change this model gets no lower than about 3.4
     seat: 1.42, brake: 8.5, maxLean: 0.87, cgHeight: 0.62, grip: 1.3, dragArea: 0.52, agility: 0.94, dive: 0.006,
     engine: {

@@ -34,7 +34,7 @@ Your own numbers go in your own `config.js`. Logic must run in Node: `ctx.headle
 - Frame budget: 60 fps at 1080p on an M5. Shares, at the busiest spot: road 150 draw calls and 500k triangles, roadside 120 and 900k, traffic 80 and 300k, cockpit 40 and 150k plus mirrors. CPU per frame for each module 1 ms or less.
 - Share materials. Use InstancedMesh or merged geometry. No allocation per frame in hot loops.
 - Free assets only from Poly Haven (CC0), reduced before they go in: 1k textures or smaller as webp, plants under 3k triangles near and 300 far. Put them in `public/assets/<module>/`, 12 MB at most per module, and list them in `public/assets/CREDITS-<module>.md`. New npm packages: none, unless the lead agrees. A one-off build tool may use `npx`.
-- The three player bikes use their real names as plain text. No logos, maker artwork or plate numbers. Signs and shop names are invented.
+- The three player bikes are modelled on real ones but carry invented names: Tikling 125, Siklab 150 and Kalakian 400. No maker's name, logo or artwork anywhere a player can see. Signs and shop names are invented.
 - Never loosen a test or a pass mark.
 
 ## Commands

@@ -25,9 +25,9 @@ function cruise(kind, speed, route = carPark()) {
 
 // The makers' figures for the Philippine models. The Dominar's power is the lead's choice between two published ones.
 const PUBLISHED = {
-  scooter: { name: 'Honda Click125', cc: 124.9, mass: 111, wheelbase: 1.28, seatHeight: 0.769, watts: [11.5 * 745.7, 8500], torque: [10.8, 5000] },
-  underbone: { name: 'Suzuki Raider R150 Fi', cc: 147.3, mass: 109, wheelbase: 1.28, seatHeight: 0.765, gears: 6, watts: [18.2 * 745.7, 10000], torque: [13.8, 8500] },
-  big: { name: 'Kawasaki Dominar 400', cc: 373, gears: 6, watts: [40 * 735.5, 8800], torque: [35] },
+  scooter: { name: 'Tikling 125', cc: 124.9, mass: 111, wheelbase: 1.28, seatHeight: 0.769, watts: [11.5 * 745.7, 8500], torque: [10.8, 5000] },
+  underbone: { name: 'Siklab 150', cc: 147.3, mass: 109, wheelbase: 1.28, seatHeight: 0.765, gears: 6, watts: [18.2 * 745.7, 10000], torque: [13.8, 8500] },
+  big: { name: 'Kalakian 400', cc: 373, gears: 6, watts: [40 * 735.5, 8800], torque: [35] },
 };
 
 for (const kind of KINDS) {
