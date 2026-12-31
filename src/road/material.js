@@ -105,26 +105,35 @@ Surface surface;
   soilAmount *= 1.0 - canopy * 0.85;
   rockAmount *= 1.0 - canopy * 0.75;
 
+  // Treetops painted on the ground only pass from a distance. Close by, plants stand there and this is the floor below.
+  float treetops = smoothstep(22.0, 70.0, far);
+  float woods = canopy * treetops;
+  float wild = smoothstep(600.0, 850.0, away); // no tree pictures stand out here, so the ground itself must look like forest
+
   surface = Surface(vec3(0.0), vec3(0.0), 1.0);
-  if (canopy > 0.01) {
+  if (woods > 0.01) {
     Surface trees = flatOn(CANOPY, at, pdx.xz, pdy.xz, 64.0, 1.5);
     vec2 turned = vec2(at.x * 0.8 - at.y * 0.6, at.x * 0.6 + at.y * 0.8);
     vec2 tdx = vec2(pdx.x * 0.8 - pdx.z * 0.6, pdx.x * 0.6 + pdx.z * 0.8);
     vec2 tdy = vec2(pdy.x * 0.8 - pdy.z * 0.6, pdy.x * 0.6 + pdy.z * 0.8);
     trees.color = mix(trees.color, textureGrad(colorMap, vec3(turned / 97.0, CANOPY), tdx / 97.0, tdy / 97.0).rgb, 0.45);
-    float clearing = smoothstep(0.62, 0.78, mid * 0.6 + big * 0.5); // open slopes of cogon grass
+    float clearing = smoothstep(0.62, 0.78, mid * 0.6 + big * 0.5) * (1.0 - 0.75 * wild); // open slopes of cogon grass
     trees.color *= mix(vec3(0.72, 0.86, 0.72), vec3(1.2, 1.12, 0.92), big);
     trees.color = mix(trees.color, vec3(0.155, 0.165, 0.052) * (0.75 + small * 0.5), clearing * 0.75);
+    trees.color *= mix(vec3(1.0), vec3(0.5, 0.52, 0.44) * (0.5 + mid), wild);
     trees.lean *= 1.0 - clearing * 0.75;
+    trees.rough = 1.0; // leaves in shade must not mirror the blue sky
     surface = trees;
   }
-  if (canopy < 0.99) {
+  if (woods < 0.99) {
     Surface near = flatOn(GRASS, at, pdx.xz, pdy.xz, 2.0, 0.9);
     near.rough = 1.0;
     vec3 wide = textureGrad(colorMap, vec3(at.yx / 7.1111, GRASS), pdx.zx / 7.1111, pdy.zx / 7.1111).rgb;
     float l = mix(luma(near.color), luma(wide), 0.35);
     vec3 green = l * mix(vec3(0.23, 0.37, 0.09), vec3(0.5, 0.48, 0.19), smoothstep(0.35, 0.8, mid * 0.5 + small * 0.5));
     near.color = mix(near.color * vec3(0.4, 0.45, 0.28), green, 0.7);
+    float litter = canopy * smoothstep(0.3, 0.7, small * 0.6 + fine * 0.4) * 0.6; // fallen leaves and bare earth under trees
+    soilAmount = max(soilAmount, litter);
     if (soilAmount > 0.01) {
       Surface soil = flatOn(SOIL, at, pdx.xz, pdy.xz, 2.6667, 1.0);
       if (steep > 0.14) soil = blend(soil, sideOn(SOIL, vLocal, pdx, pdy, facing, 3.2, 1.3), smoothstep(0.14, 0.34, steep));
@@ -137,13 +146,14 @@ Surface surface;
       rock.color *= mix(vec3(0.5, 0.5, 0.48), vec3(0.85, 0.8, 0.74), small);
       near = blend(near, rock, rockAmount);
     }
-    float bushy = smoothstep(11.0, 17.0, away + (small - 0.5) * 16.0 + (mid - 0.5) * 12.0) * (1.0 - soilAmount) * (1.0 - rockAmount);
+    float bushy = smoothstep(11.0, 17.0, away + (small - 0.5) * 16.0 + (mid - 0.5) * 12.0) * (1.0 - soilAmount) * (1.0 - rockAmount) * treetops;
     if (bushy > 0.01) { // low scrub: the same treetops, much smaller
       Surface scrub = flatOn(CANOPY, at, pdx.xz, pdy.xz, 10.6667, 1.4);
+      scrub.rough = 1.0;
       scrub.color *= mix(vec3(0.62, 0.72, 0.5), vec3(1.0, 0.95, 0.75), mid);
       near = blend(near, scrub, bushy * 0.85);
     }
-    surface = blend(near, surface, canopy);
+    surface = blend(near, surface, woods);
   }
 }
 

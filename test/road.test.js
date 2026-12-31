@@ -78,6 +78,22 @@ test('squares belong to one chunk each and the far ground fills the rest', () =>
   assert.ok(Math.abs(area + owned * LAND.cell ** 2 - 20480 * 15360) < 1, `${area}`);
 });
 
+test('the far ground knows how far the road is, so it can look like forest where no trees are drawn', () => {
+  let seen = 0;
+  for (const mesh of buildFar(route)) {
+    if (!mesh) continue;
+    for (let i = 0; i < mesh.position.length / 3; i += 97) {
+      const [x, z] = [mesh.position[i * 3] + mesh.x, mesh.position[i * 3 + 2] + mesh.z];
+      let real = Infinity;
+      for (let k = 0; k < route.line.count; k++) real = Math.min(real, Math.hypot(route.line.X[k] - x, route.line.Z[k] - z));
+      if (real < 200) continue;
+      assert.ok(Math.abs(mesh.extra.ground[i * 2] - real) < 50, `${mesh.extra.ground[i * 2]} for ${real}`);
+      seen++;
+    }
+  }
+  assert.ok(seen > 100);
+});
+
 test('the ground is never much steeper than its banks, so there are no cliffs or spikes', () => {
   for (let s = 5; s < route.length; s += 11) {
     for (const offset of [-60, -30, -20, -14, -10, 10, 14, 20, 30, 60]) {
