@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FALL } from '../src/bike/config.js';
-import { overlaps } from '../src/bike/contact.js';
+import { FALL, TOUCH } from '../src/bike/config.js';
+import { overlaps, touchedBarrier } from '../src/bike/contact.js';
 import { carPark, headingOff, madeRoad, mount } from './bike-helpers.js';
+import { realRoute } from './world.js';
 
 const flat = madeRoad({ length: 3000 });
 const car = (s, offset, more = {}) => {
@@ -132,6 +133,44 @@ test('bumps in the road move the bike a little', () => {
   const route = { ...flat, bump: (s) => (s > 520 && s < 521 ? 0.04 : 0) };
   const { bike, run } = riding(10, 0, route);
   let most = 0;
-  run(4, () => { most = Math.max(most, bike.position.y); return { throttle: 0.4 }; });
+  run(4, () => { most = Math.max(most, bike.position.y - route.place(bike.s, bike.offset).y); return { throttle: 0.4 }; });
   assert.ok(most > 0.004 && most < 0.05, `${most}`);
+});
+
+test('a rail among hundreds only stops the bike where it stands', () => {
+  const both = [];
+  for (let s = 0; s < 3000; s += 20) both.push({ from: s, to: s + 6, side: 1, offset: 4.6 }, { from: s + 1, to: s + 7, side: -1, offset: -4.6 });
+  assert.equal(touchedBarrier(both, 1203, 4.5, 4), 4.6 - TOUCH.half.x);
+  assert.equal(touchedBarrier(both, 1203, -4.5, -4), -4.6 + TOUCH.half.x);
+  assert.equal(touchedBarrier(both, 1203, 1.75, 1.75), null);
+  assert.equal(touchedBarrier(both, 1210, 4.5, 4), null, 'the gap between two rails');
+  assert.equal(touchedBarrier(both, 1203, 4.7, 5.1), 4.6 + TOUCH.half.x, 'from behind it stays behind');
+  const long = [{ from: 0, to: 3000, side: 1, offset: 4.6 }, ...both.slice(1)];
+  assert.equal(touchedBarrier(long, 1210, 4.5, 4), 4.6 - TOUCH.half.x, 'one that began long before');
+
+  const { ctx, bike, falls, run } = riding(14, 0.6);
+  ctx.roadside = { barriers: long };
+  run(3, {}, () => falls.length > 0);
+  assert.equal(falls[0]?.reason, 'barrier');
+  assert.ok(bike.offset <= 4.6 - TOUCH.half.x + 1e-9);
+  const start = performance.now();
+  for (let i = 0; i < 10000; i++) touchedBarrier(both, 2990, 1.75, 1.75);
+  assert.ok((performance.now() - start) / 10000 < 0.05, 'under 0.05 ms a step');
+});
+
+test('the wheels stand on the drawn road, crowned and banked, not on the centre line', () => {
+  const route = { ...realRoute(), bump: undefined };
+  const { bike, step } = mount('scooter', route);
+  let apart = 0;
+  for (let s = 100; s < route.length - 100; s += 97) {
+    for (const offset of [-3, 1.75, 3.2, 4.5]) {
+      bike.reset(s, offset);
+      step();
+      const drawn = route.place(bike.s, bike.offset).y;
+      const shake = bike.surface === 'shoulder' ? 0.005 : 0.0005;
+      assert.ok(Math.abs(bike.position.y - drawn) < shake, `${(bike.position.y - drawn).toFixed(3)} m off the road at ${s}, ${offset}`);
+      apart = Math.max(apart, Math.abs(drawn - route.at(bike.s).y));
+    }
+  }
+  assert.ok(apart > 0.05, 'the road does bank');
 });

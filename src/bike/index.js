@@ -1,16 +1,19 @@
 // The riding model on ctx.bike. No physics engine: forces along the road give speed, lean gives turn rate.
 import { GRAVITY } from '../config.js';
-import { BIKES, DRIVE, FALL, HANDS, RIDE, RIDER_MASS, START, SURFACES, SUSPENSION, TOUCH } from './config.js';
+import { BIKES, DRIVE, FALL, HANDS, HOLD, RIDE, RIDER_MASS, START, SURFACES, SUSPENSION, TOUCH } from './config.js';
 import { clearPlace, touchedBarrier, touchedVehicle } from './contact.js';
 import { createDrivetrain } from './drivetrain.js';
 import { clamp, mix, settle, smooth, toward, wrap } from './math.js';
 
 const VIEW_ANGLES = ['yaw', 'lean', 'pitch'];
 const AXES = ['x', 'y', 'z'];
+const ROAD_DRAWN = 8; // metres either side of the centre line that route.place covers
 
 export function create(ctx) {
   const { route, input, events } = ctx;
   const p = {}; // the road under the bike
+  const coming = {}; // and a little further on
+  const under = {}; // the surface at the wheels
   const drivetrain = createDrivetrain();
   const lean = { x: 0, v: 0 }; // without the shaking that bike.lean shows
   const heave = { x: 0, v: 0 };
@@ -69,9 +72,21 @@ export function create(ctx) {
     bike.rpm = drivetrain.box.rpm;
   }
 
+  // With no steering the rider keeps the lean the bend ahead needs, so keys correct the line instead of making it.
+  function restingHand() {
+    const { spec, speed: v } = bike;
+    const along = Math.cos(bike.yaw - p.yaw); // negative when riding back
+    const bend = -route.at(bike.s + v * along * HOLD.ahead, coming).curvature * along;
+    return clamp((HOLD.share * Math.atan((bend * v * v) / GRAVITY)) / spec.maxLean, -HOLD.most, HOLD.most) * smooth(...RIDE.walk, v);
+  }
+
   function moveHands(dt) {
-    const pressing = Math.abs(input.steer) > Math.abs(hand) && input.steer * hand >= 0;
-    hand = toward(hand, input.steer, (pressing ? HANDS.steerOn : HANDS.steerOff) * (bike.spec.agility / bike.spec.maxLean) * dt);
+    const rest = restingHand();
+    const goal = input.steer || rest;
+    const away = hand - rest;
+    const tipping = input.steer !== 0 && (goal - hand) * away >= 0;
+    const speed = mix(...(tipping ? HANDS.tip : HANDS.lift), Math.min(1, Math.abs(away)));
+    hand = toward(hand, goal, speed * (bike.spec.agility / bike.spec.maxLean) * dt);
     bike.throttle = toward(bike.throttle, input.throttle, (input.throttle > bike.throttle ? HANDS.throttleOn : HANDS.throttleOff) * dt);
     bike.brake = toward(bike.brake, input.brake, (input.brake > bike.brake ? HANDS.brakeOn : HANDS.brakeOff) * dt);
   }
@@ -82,8 +97,10 @@ export function create(ctx) {
     const { spec, speed: v } = bike;
     const leaning = smooth(...RIDE.walk, v);
     const bend = hand * mix(Math.tan(RIDE.barMax) / spec.wheelbase, 1 / RIDE.tightest, leaning);
-    const goal = clamp(Math.atan((bend * v * v) / GRAVITY), -spec.maxLean, spec.maxLean);
-    const limited = mix(goal, clamp(goal, -Math.abs(hand) * spec.maxLean, Math.abs(hand) * spec.maxLean), leaning);
+    // He leans no further than the ground under him allows, with a little left for the brakes.
+    const most = Math.min(spec.maxLean, Math.atan(RIDE.trust * spec.grip * SURFACES[bike.surface].grip));
+    const goal = clamp(Math.atan((bend * v * v) / GRAVITY), -most, most);
+    const limited = mix(goal, clamp(goal, -Math.abs(hand) * most, Math.abs(hand) * most), leaning);
     const rate = (RIDE.leanSpeed * spec.agility) / (1 + v / RIDE.leanSlowdown);
     const push = settle(lean, limited, rate, RIDE.leanDamping, dt);
     // To tip the bike right its wheels must first run left: the same balance gives the steady turn and the countersteer.
@@ -107,7 +124,8 @@ export function create(ctx) {
     const grip = spec.grip * ground.grip * GRAVITY;
     const lever = spec.cgHeight / spec.wheelbase; // how strongly speeding up or braking moves weight between the wheels
     const traction = Math.min((grip * 0.5) / (1 - spec.grip * ground.grip * lever), (GRAVITY * 0.5) / lever);
-    const engine = Math.min(drivetrain.push(spec.engine, bike.throttle, v, dt) / mass, traction);
+    const spare = Math.sqrt(Math.max(0, grip * grip - (load * v) ** 2)); // the gas alone never breaks the rear loose
+    const engine = Math.min(drivetrain.push(spec.engine, bike.throttle, v, dt) / mass, traction, spare);
     const braking = Math.min(bike.brake * spec.brake, (GRAVITY * 0.5) / lever);
     const use = Math.hypot(load * v, engine - braking) / grip;
     const held = use > 1 ? 1 / use : 1;
@@ -177,7 +195,11 @@ export function create(ctx) {
     bike.lean = lean.x + sway + shake;
   }
 
-  const groundY = () => (bike.surface === 'ground' ? route.groundHeight(bike.position.x, bike.position.z) : p.y);
+  // The surface as drawn: crowned and banked, so not the centre line's height.
+  function groundY() {
+    if (Math.abs(bike.offset) > ROAD_DRAWN) return route.groundHeight(bike.position.x, bike.position.z);
+    return route.place(bike.s, bike.offset, under).y;
+  }
 
   function leftTheRoad() {
     if (bike.surface !== 'ground') return false;
