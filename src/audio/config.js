@@ -1,10 +1,17 @@
-// The rider's own engine. firings: where in one four-stroke cycle each cylinder fires (0..1).
-// pipe: metres of exhaust, body: [Hz, sharpness, level] of the silencer and airbox.
-// gears, idle, redline and clutch only matter while bike.rpm is missing.
+// The rider's own engine, always one cylinder. What is known of each bike decides the numbers; the rest is by ear and by
+// spectrum, not from recordings. Idle speeds and the Dominar's and Click's redlines are estimates.
+// blow: seconds the spent gas takes to leave, longer for a big cylinder, shorter with four valves and a short stroke.
+// pipe: metres of exhaust. muffle: Hz the silencer lets through. body: [Hz, sharpness, level] of silencer and frame.
+// intake: [Hz, level] of the airbox. thin: Hz below which the sound fades, lower for a big short silencer. drive: how hard it is pushed. scream: extra edge towards the redline.
+// bark: extra edge just after the throttle opens. whine: [times per cycle, level] of gears. whirr: [Hz per m/s, level] of the belt.
+// gears, idle and clutch only matter while bike.rpm is missing.
 export const RIDER_ENGINES = {
-  scooter: { firings: [0], pipe: 0.95, muffle: 2100, body: [[125, 1.3, 0.55], [310, 1.6, 0.8], [760, 1.8, 0.75], [1500, 2, 0.4]], bite: 0.22, rattle: 0.16, whine: [11, 0.05], pops: 0, level: 0.34, idle: 1700, redline: 9500, gears: [34] },
-  underbone: { firings: [0], pipe: 1.05, muffle: 3600, body: [[140, 1.3, 0.5], [390, 1.6, 0.9], [980, 1.8, 0.95], [2100, 2, 0.6]], bite: 0.34, rattle: 0.13, whine: [17, 0.012], pops: 0.02, level: 0.34, idle: 1500, redline: 11000, gears: [13, 19, 25, 31, 38] },
-  big: { firings: [0, 0.375], pipe: 1.35, muffle: 3000, body: [[95, 1.2, 0.75], [240, 1.5, 0.95], [620, 1.7, 0.85], [1400, 2, 0.5]], bite: 0.3, rattle: 0.07, whine: [23, 0.014], pops: 0.05, level: 0.4, idle: 1300, redline: 10500, gears: [21, 29, 36, 43, 50, 57] },
+  // Honda Click125: 52.4 x 57.9 mm, two valves, long soft silencer, belt drive
+  scooter: { blow: 0.0011, pipe: 0.95, muffle: 1300, body: [[125, 1.3, 0.55], [310, 1.6, 0.8], [760, 1.8, 0.6]], intake: [380, 0.5], thin: 90, bite: 0.16, drive: 0.9, scream: 0.3, bark: 0.2, rattle: 0.12, whine: [11, 0.02], whirr: [62, 0.03], pops: 0, level: 0.38, idle: 1700, redline: 9500, gears: [34] },
+  // Suzuki Raider R150 Fi: 62.0 x 48.8 mm, twin cam, four valves, slim long silencer
+  underbone: { blow: 0.0005, pipe: 1.05, muffle: 3600, body: [[150, 1.3, 0.4], [430, 1.6, 0.9], [1150, 1.8, 1.1], [2500, 1.8, 0.8]], intake: [1300, 2.6], thin: 170, bite: 0.4, drive: 1.3, scream: 2.4, bark: 0.5, rattle: 0.13, whine: [17, 0.012], whirr: [0, 0], pops: 0.02, level: 0.27, idle: 1500, redline: 11500, gears: [13, 18.5, 24, 29.5, 34.5, 40] },
+  // Kawasaki Dominar 400: 373 cc, four valves, short wide silencer. Bore and stroke are an estimate: 89 x 60 mm
+  big: { blow: 0.0008, pipe: 1.3, muffle: 2000, body: [[88, 1.2, 0.7], [175, 1.4, 1.2], [400, 1.4, 0.6], [1000, 1.4, 1.8]], intake: [300, 0.9], thin: 95, bite: 0.45, drive: 0.9, scream: 0.5, bark: 1.6, rattle: 0.09, whine: [23, 0.012], whirr: [0, 0], pops: 0.05, level: 0.56, idle: 1500, redline: 9500, gears: [16, 23, 30, 36.5, 43, 49] },
 };
 
 // Other people's engines. gears: road speed in m/s at which each gear reaches the redline.

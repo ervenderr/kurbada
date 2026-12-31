@@ -113,12 +113,14 @@ export function createMixer(context, samples) {
       node.connect(compressor);
       const rpm = node.parameters.get('rpm');
       const load = node.parameters.get('load');
+      const road = node.parameters.get('speed');
       const glide = glider();
       return {
         choose: (next) => node.port.postMessage(next),
-        set(turns, pull) {
+        set(turns, pull, speed) {
           glide(rpm, turns);
           glide(load, pull);
+          glide(road, speed);
         },
       };
     },

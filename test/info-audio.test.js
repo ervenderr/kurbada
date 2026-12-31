@@ -58,6 +58,72 @@ test('the engine is bounded, louder on the throttle than off it, and never click
   }
 });
 
+function above(data, hz) {
+  const k = 1 - Math.exp((-2 * Math.PI * hz) / RATE);
+  let low = 0;
+  let rest = 0;
+  return data.map((v) => {
+    const high = v - (low += k * (v - low));
+    return high - (rest += k * (high - rest));
+  });
+}
+// Share of the loudness above a frequency: how sharp it sounds.
+const sharpness = (data, hz = 1500) => loudness(above(data, hz)) / loudness(data);
+const onLaptop = (data) => loudness(above(data, 250)); // small speakers lose the lowest notes
+// Separate thumps in a slow engine: times the smoothed loudness climbs through its average.
+function thumps(data) {
+  const k = 1 - Math.exp((-2 * Math.PI * 25) / RATE);
+  let a = 0;
+  let b = 0;
+  const swell = data.map((v) => (b += k * ((a += k * (Math.abs(v) - a)) - b))).subarray(RATE / 10);
+  const middle = swell.reduce((sum, v) => sum + v, 0) / swell.length;
+  let up = false;
+  let count = 0;
+  for (const v of swell) {
+    if (!up && v > middle * 1.05) count += 1;
+    up = up ? v > middle * 0.8 : v > middle * 1.05;
+  }
+  return count / (swell.length / RATE);
+}
+
+test('all three are singles: one thump every two turns at idle', () => {
+  for (const kind of Object.keys(BIKES)) {
+    const { idle } = RIDER_ENGINES[kind];
+    const perSecond = thumps(play(kind, idle, 0, 6));
+    assert.ok(Math.abs(perSecond / (idle / 120) - 1) < 0.12, `${kind}: ${perSecond} a second at ${idle} rpm`);
+  }
+});
+
+test('the Click is soft, the Raider screams at the top and the Dominar is the deepest and loudest', () => {
+  const at = (kind, share) => play(kind, RIDER_ENGINES[kind].redline * share, 1);
+  const [click, raider, dominar] = ['scooter', 'underbone', 'big'].map((kind) => ({ mid: at(kind, 0.5), top: at(kind, 0.95) }));
+  const edge = [raider.mid, raider.top].map((data) => loudness(above(data, 1500)));
+  assert.ok(edge[1] > 1.6 * edge[0], `Raider edge ${edge}`);
+  assert.ok(sharpness(raider.top) > 1.6 * sharpness(click.top), `Raider ${sharpness(raider.top)}, Click ${sharpness(click.top)}`);
+  assert.ok(sharpness(dominar.mid) < 0.75 * sharpness(raider.mid), `Dominar ${sharpness(dominar.mid)}, Raider ${sharpness(raider.mid)}`);
+  assert.ok(onLaptop(dominar.mid) > 1.1 * onLaptop(raider.mid) && onLaptop(raider.mid) > 1.1 * onLaptop(click.mid), `loud: ${[click, raider, dominar].map((b) => onLaptop(b.mid))}`);
+});
+
+test('the Dominar barks when the throttle opens, then settles', () => {
+  const fill = createEngineVoice(RIDER_ENGINES.big, RATE);
+  const shut = new Float32Array(RATE);
+  const open = new Float32Array(RATE * 2);
+  fill(shut, 3500, 0);
+  fill(open, 3500, 1);
+  const first = sharpness(open.subarray(RATE * 0.03, RATE * 0.2));
+  const later = sharpness(open.subarray(RATE));
+  assert.ok(first > 1.15 * later, `${first} then ${later}`);
+});
+
+test('the Click belt whirrs higher and louder with road speed at the same revs', () => {
+  const whirr = (speed) => {
+    const out = new Float32Array(RATE * 2);
+    createEngineVoice(RIDER_ENGINES.scooter, RATE)(out, 6500, 0.6, speed);
+    return toneAt(out.subarray(RATE / 2), RIDER_ENGINES.scooter.whirr[0] * 20);
+  };
+  assert.ok(whirr(20) > 5 * whirr(0), `${whirr(20)} against ${whirr(0)}`);
+});
+
 test('ride sound uses the bike rpm, and makes its own when the bike has none', () => {
   assert.equal(now({ rpm: 5200, throttle: 0.7 }).rpm, 5200);
   assert.equal(now({ rpm: 5200, throttle: 0.7 }).load, 0.7);
