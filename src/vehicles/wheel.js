@@ -4,7 +4,7 @@ import { STYLE } from './materials.js';
 const TAU = Math.PI * 2;
 
 // Adds a wheel centred on the origin with its axle along X and its outside facing +X.
-// style: 'alloy' five double spokes, 'steel' a dished truck wheel, 'moto' wire spokes with a narrow tyre.
+// style: 'mag' three double spokes for motorcycles, 'alloy' five double spokes, 'steel' a dished truck wheel, 'moto' wire spokes with a narrow tyre.
 export function addWheel(b, { radius: R, width, rim, style }) {
   const h = width / 2;
   const turn = steps(0, TAU, b.full ? 28 : 12);
@@ -38,6 +38,19 @@ export function addWheel(b, { radius: R, width, rim, style }) {
       }
     }
   } else lathe([[R, -h * 0.8], [R, h * 0.8]], STYLE.rubber);
+
+  if (style === 'mag') {
+    const look = { color: 0x1b1c1f, rough: 0.35, metal: 0.4 };
+    lathe([[rim + 0.004, -h * 0.8], [rim - 0.022, -h * 0.5], [rim - 0.022, h * 0.5], [rim + 0.004, h * 0.8]], look, [0, 0, 0], true);
+    for (const s of [1, -1]) lathe([[rim - 0.02, s * h * 0.55], [rim + 0.004, s * h * 0.84]], look, [0, 0, 0]);
+    b.add('trim', b.drum(0.042, width * 1.1, [0, 0, 0], 'x', 14), STYLE.dull);
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI / 3) * i + (i % 2 ? -0.28 : 0.28);
+      const root = (Math.PI / 3) * i;
+      b.add('trim', b.tube([[0, Math.cos(root) * 0.03, Math.sin(root) * 0.03], [0, Math.cos(a) * (rim - 0.012), Math.sin(a) * (rim - 0.012)]], 0.011, 6), look);
+    }
+    return;
+  }
 
   if (style === 'moto') {
     lathe([[rim, -h * 0.8], [rim - 0.018, -h * 0.3], [rim - 0.018, h * 0.3], [rim, h * 0.8]], STYLE.chrome, [0, 0, 0], true);
