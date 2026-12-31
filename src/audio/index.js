@@ -76,7 +76,7 @@ export async function connect(ctx, mixer) {
     moveEars();
     const [next, sound] = rideSound(ride, bike, dt);
     ride = next;
-    engine?.set(sound.rpm, sound.load);
+    engine?.set(sound.rpm, sound.load, bike.speed);
     if (sound.shifted) mixer.play('clunk');
     loops.wind.set(sound.wind, 1, 0, sound.windHz);
     loops.roll.set(sound.roll, 0.7 + bike.speed / 40);

@@ -77,19 +77,23 @@ button:disabled { opacity: 0.75; cursor: progress; }
 #bikes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 0; border: 0; min-width: 0; }
 #bikes legend, .depart > label { padding: 0; margin-bottom: 6px; font-size: 18px; font-weight: 700; }
 #bikes legend small { margin-left: 10px; color: var(--soft); font-size: 14.5px; font-weight: 400; }
-.bike { position: relative; display: grid; grid-template-columns: 116px 1fr; align-content: start; column-gap: 14px; padding: 10px 14px 12px; border: 2px solid #ffffff4d; border-radius: 10px; cursor: pointer; }
+.bike { position: relative; display: grid; grid-template-columns: 156px 1fr; align-content: start; column-gap: 14px; padding: 10px 14px 12px; border: 2px solid #ffffff4d; border-radius: 10px; cursor: pointer; }
 .bike:hover { border-color: #ffffffb3; }
 .bike input { position: absolute; opacity: 0; }
-.bike:has(:checked) { border-color: var(--yellow); background: var(--sign-deep); }
+.bike:has(:checked) { --card: var(--sign-deep); border-color: var(--yellow); background: var(--card); }
 .bike:has(:focus-visible) { outline: 3px solid var(--yellow); outline-offset: 3px; }
 .bike svg { grid-row: span 2; width: 100%; fill: var(--white); }
-.bike svg circle { fill: none; stroke: var(--white); stroke-width: 3.5; }
+.bike svg path:not(.line, .fork, .spokes), .bike svg ellipse { stroke: var(--card, var(--sign)); stroke-width: 2; paint-order: stroke; } /* a gap between panels */
+.bike svg circle { fill: none; stroke: var(--white); }
 .bike svg .hub { fill: var(--white); stroke: none; }
-.bike svg .line { stroke-width: 3; }
+.bike svg .line { stroke-width: 5; }
+.bike svg .fork { stroke: var(--soft); stroke-width: 9; }
+.bike svg .spokes { stroke: var(--white); stroke-width: 2.5; }
+.bike svg .dark { fill: var(--ink); }
 .bike svg .seat { fill: var(--soft); }
 .bike svg .engine { fill: #8fb0a1; }
 .bike:has(:checked) svg .body { fill: var(--yellow); }
-.bike b { font-size: 21px; line-height: 1.2; align-self: end; }
+.bike b { font-size: 21px; text-wrap: balance; line-height: 1.2; align-self: end; }
 .bike > span { font-size: 14.5px; line-height: 1.3; color: var(--soft); min-height: 2.6em; }
 .bike dl { grid-column: 1 / -1; display: grid; gap: 3px; margin-top: 8px; }
 .bike dl div { display: grid; grid-template-columns: 72px 1fr 74px; align-items: center; gap: 10px; font-size: 15px; }
@@ -144,6 +148,6 @@ button, .bike { transition: background-color 0.12s, border-color 0.12s; }
   .title p { font-size: 15px; }
 }
 @media (max-width: 1180px) {
-  .bike { grid-template-columns: 84px 1fr; padding: 8px 10px 10px; }
+  .bike { grid-template-columns: 104px 1fr; padding: 8px 10px 10px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
