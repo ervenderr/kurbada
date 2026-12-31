@@ -1,4 +1,4 @@
-// Puts a bike together: the detailed one you sit on, and buildBike() for parked bikes and the menu.
+// Puts together the bike you sit on.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder, mirrored } from '../vehicles/geometry.js';
@@ -10,6 +10,7 @@ import * as scooter from './scooter.js';
 import * as underbone from './underbone.js';
 import { dialFaces, markSheet, needleAngle } from './gauges.js';
 import { SLEEVE, addHand, addHead, addRider, addSleeve, addSqueeze, mirroredHand, wrist } from './hands.js';
+import { SHADOW_ONLY } from '../core/renderer.js';
 import { LOOK, glassMaterial, paintMaterial, printMaterial, screenMaterial, trimMaterial } from './materials.js';
 import { createKit, gripFrame, leverPivot, mirrorFrame, mirrorGlass, mirrorPlace } from './parts.js';
 
@@ -52,15 +53,42 @@ const kitOf = (kind, full) => once(`${kind}:${full}`, () => {
     front: wheel(wheels.frontWidth), rear: wheel(wheels.rearWidth),
   };
 });
-// `arms` adds plain forearms and fists, for riders without the detailed hands.
-const riderOf = (kind, full, arms = null) => once(`rider:${kind}:${full}:${!!arms}`, () => single(full, (b) => addRider(b, RIGS[kind], BIKES[kind].seat, elbowOf(RIGS[kind]).toArray(), arms)));
+const riderOf = (kind, full) => once(`rider:${kind}:${full}`, () => single(full, (b) => addRider(b, RIGS[kind], BIKES[kind].seat, elbowOf(RIGS[kind]).toArray())));
 const headOf = (kind, full) => once(`head:${kind}:${full}`, () => single(full, (b) => addHead(b, RIGS[kind], BIKES[kind].seat)));
-const wristOf = (rig) => wrist.clone().applyMatrix4(gripFrame(rig)).toArray();
 
 function mesh(parent, geometry, material) {
   const m = new THREE.Mesh(geometry, material);
-  m.castShadow = m.receiveShadow = true;
+  m.receiveShadow = true;
   parent.add(m);
+  return m;
+}
+
+// Plain copies of the parts that throw all shadows, on the road and on the cockpit itself: few meshes and few triangles.
+const plain = (geometry) => {
+  const g = new THREE.BufferGeometry().setIndex(geometry.index);
+  g.morphAttributes = geometry.morphAttributes;
+  return g.setAttribute('position', geometry.attributes.position.clone());
+};
+const shadowsOf = (kind) => once(`shadows:${kind}`, () => {
+  const rig = RIGS[kind];
+  const kit = kitOf(kind, false);
+  const frame = gripFrame(rig);
+  const leverAt = frame.clone().setPosition(leverPivot(frame));
+  const put = (geometry, matrix) => plain(geometry).applyMatrix4(matrix);
+  const wheelAt = (z) => new THREE.Matrix4().setPosition(0, rig.wheels.radius, z);
+  const solid = (layers) => layers.filter(({ layer }) => layer !== 'decal').map(({ geometry }) => plain(geometry));
+  const hand = addSqueeze(single(false, (b) => addHand(b, rig.glove)));
+  return {
+    body: mergeGeometries([...solid(kit.body), put(kit.rear, wheelAt(rig.wheels.rear)), plain(riderOf(kind, false)), plain(headOf(kind, false))]),
+    steer: mergeGeometries([...solid(kit.steer), put(kit.front, wheelAt(rig.wheels.front)), put(kit.clutch, leverAt), put(kit.brake, mirrorFrame(leverAt)), put(kit.throttle, mirrorFrame(frame))]),
+    hands: [hand, mirroredHand(hand)].map(plain),
+    sleeve: plain(single(false, (b) => addSleeve(b, rig.jacket))),
+  };
+});
+function shadow(parent, geometry) {
+  const m = mesh(parent, geometry, once('shadow', () => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+  m.layers.set(SHADOW_ONLY);
+  m.castShadow = true;
   return m;
 }
 
@@ -78,6 +106,9 @@ export function buildCockpit(kind) {
   fixed.position.copy(pivot).negate();
   steer.add(fixed);
   group.add(steer);
+  const shadows = shadowsOf(kind);
+  shadow(group, shadows.body);
+  shadow(fixed, shadows.steer);
   for (const { layer, geometry } of kit.body) mesh(group, geometry, materialFor(layer, rig.paint));
   for (const { layer, geometry } of kit.steer) mesh(fixed, geometry, materialFor(layer, rig.paint));
 
@@ -103,7 +134,9 @@ export function buildCockpit(kind) {
     const twist = i ? mesh(holder, kit.throttle, trim) : null;
     const hand = mesh(holder, i ? rightHand : leftHand, trim);
     hand.morphTargetInfluences = [0];
+    shadow(hand, shadows.hands[i]).morphTargetInfluences = hand.morphTargetInfluences;
     const arm = mesh(group, sleeve, trim);
+    shadow(arm, shadows.sleeve);
     return { holder, lever, rest: lever.quaternion.clone(), twist, hand, arm, sign: i ? -1 : 1, elbow: elbow.clone().multiply(new THREE.Vector3(i ? -1 : 1, 1, 1)) };
   });
 
@@ -111,7 +144,6 @@ export function buildCockpit(kind) {
     const m = mesh(fixed, once(`glass:${kind}`, () => mirrorGlass(rig)), trim);
     const place = mirrorPlace(rig, eyeOf(kind));
     m.applyMatrix4(side > 0 ? place : mirrorFrame(place));
-    m.castShadow = false;
     return m;
   });
 
@@ -124,12 +156,11 @@ export function buildCockpit(kind) {
     const holder = new THREE.Group();
     holder.applyMatrix4(frame);
     fixed.add(holder);
-    mesh(holder, face, once('dials', () => screenMaterial(dialFaces(), 0.12))).castShadow = false;
+    mesh(holder, face, once('dials', () => screenMaterial(dialFaces(), 0.12)));
     const needle = mesh(holder, once(`needle:${r}`, () => single(true, (b) => {
       b.add('trim', b.box([0.0021, r * 0.84, 0.0012], [0, r * 0.36, 0.0042], [0, 0, 0], 0.0005), { color: 0xe8481c, rough: 0.5, metal: 0, glow: 0.35 });
       b.add('trim', b.drum(0.0056, 0.003, [0, 0, 0.0048], 'z', 20, 0.9), LOOK.gloss);
     })), trim);
-    needle.castShadow = false;
     return { needle, set: (bike) => { needle.rotation.z = -needleAngle(value(bike), max); } };
   });
   const screenHolder = new THREE.Group();
@@ -139,43 +170,4 @@ export function buildCockpit(kind) {
   const rider = mesh(group, riderOf(kind, true), trim);
   const head = mesh(group, headOf(kind, true), trim); // left out of the rider's own view
   return { kind, rig, group, steer, wheels, sides, glass, needles, screen: { holder: screenHolder, size: screen.size }, rider, head, axis: new THREE.Vector3(0, Math.cos(rig.steer.rake), -Math.sin(rig.steer.rake)) };
-}
-
-const COLOURS = { scooter: [0x8d1f1c, 0xd9d4c4, 0x2f6f76], underbone: [0x15428f, 0xa81c18, 0x1c1d20], big: [0x1f4a37, 0x6e1a16, 0x23262b] };
-
-// A whole bike as few meshes, origin on the ground, facing +Z. Geometry and materials are shared: never dispose them.
-// options: { rider: false, colour: 0..2, full: false }. Without `full` it is the cheap version for parked bikes.
-export function buildBike(kind, { rider = false, colour = 0, full = false } = {}) {
-  const rig = RIGS[kind];
-  if (!rig) throw new Error(`Unknown bike: ${kind}`);
-  const layers = once(`whole:${kind}:${full}`, () => {
-    const kit = kitOf(kind, full);
-    const frame = gripFrame(rig);
-    const moved = (geometry, matrix) => geometry.clone().applyMatrix4(matrix);
-    const pivot = leverPivot(frame);
-    const leverAt = frame.clone().setPosition(pivot);
-    const by = { trim: [moved(kit.front, new THREE.Matrix4().setPosition(0, rig.wheels.radius, rig.wheels.front)), moved(kit.rear, new THREE.Matrix4().setPosition(0, rig.wheels.radius, rig.wheels.rear)), moved(kit.clutch, leverAt), moved(kit.brake, mirrorFrame(leverAt)), moved(kit.throttle, mirrorFrame(frame))] };
-    for (const { layer, geometry } of [...kit.body, ...kit.steer]) (by[layer] ??= []).push(geometry);
-    return Object.entries(by).map(([layer, pieces]) => ({ layer, geometry: mergeGeometries(pieces) }));
-  });
-  const group = new THREE.Group();
-  const color = COLOURS[kind][colour % COLOURS[kind].length];
-  for (const { layer, geometry } of layers) mesh(group, geometry, once(`parked:${layer}:${layer === 'paint' ? color : ''}`, () => simple(layer, color)));
-  if (rider) for (const g of [riderOf(kind, full, wristOf(rig)), headOf(kind, full)]) mesh(group, g, once('parked:trim:', () => simple('trim')));
-  return group;
-}
-// Same look without the close-up grain and self-shadows.
-function simple(layer, color) {
-  if (layer === 'paint') return new THREE.MeshStandardMaterial({ color, metalness: 0.25, roughness: 0.22, side: THREE.DoubleSide });
-  if (layer === 'glass' || layer === 'decal') return materialFor(layer, color);
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide });
-  m.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 surface; varying vec3 vSurface;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = surface;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSurface;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurface.x;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vSurface.y;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * max(vSurface.z, 0.0);');
-  };
-  m.customProgramCacheKey = () => 'parked-trim';
-  return m;
 }

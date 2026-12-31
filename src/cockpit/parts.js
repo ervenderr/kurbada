@@ -73,7 +73,7 @@ export function addControls(kit, rig, { clutch = true, barRadius = 0.011, bar, r
     rings.push([x + w * 0.08, 0.0158 + bulge], [x + w * 0.2, 0.0168 + bulge], [x + w * 0.74, 0.0168 + bulge], [x + w * 0.86, 0.0158 + bulge]);
   }
   rings.push([0.058, 0.0172], [0.061, 0.0185], [0.0655, 0.018], [0.066, 0.012]);
-  const rubber = turned(b, rings, 22);
+  const rubber = turned(b, rings, 16);
   left(rubber.clone(), grips);
   throttle.add('trim', mirrored(rubber), grips);
   pair(turned(b, [[0.066, 0.001], [0.0661, 0.0125], [0.069, 0.0158], [0.086, 0.0158], [0.0885, 0.014], [0.0888, 0.001]]), LOOK.steel);

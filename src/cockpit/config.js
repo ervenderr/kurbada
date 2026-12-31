@@ -30,6 +30,7 @@ export const CHASE = { back: 3.3, up: 1.75, ahead: 5, rate: 5, lean: 0.12 };
 
 export const MIRRORS = { width: 320, height: 208, rate: 24, fov: 26, far: 900 }; // rate is pictures per second for each mirror
 export const SELF_SHADOW = { size: 1024, half: 0.85, softness: 1.3 };
+export const SKIN = { hand: 0.0046, body: 0.021, cheapHand: 0.0095, cheapBody: 0.045 }; // metres between points of the rider's surface
 export const FUEL = { full: 0.82, range: 260000 }; // share of a tank at the start, metres per tank
 
 // Where each bike's parts sit. axle: height is the wheel radius. grip: middle of the left grip.
