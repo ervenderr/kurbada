@@ -20,7 +20,8 @@ export const CAMERA = {
   look: { mouse: 0.0022, pad: 1.5, yaw: 1.7, up: 0.6, down: 0.85, hold: 0.7, back: 3.5 },
   fall: { height: 0.42, aside: 0.95, behind: 0.5, roll: 0.8, pitch: -0.1, rate: 7.5 },
   jump: 45, // metres between two frames that mean a restart elsewhere: the view cuts there at once
-  step: 0.5, // metres of a smaller one, such as the reset key: the view glides there
+  step: 0.2, // metres more than it can ride: a smaller one, such as the reset key
+  turned: 0.5, // radians the reset key turns the bike by after which the view cuts instead of turning along
   twist: 1.2, // rad/s the turn rate changes by in one frame only when knocked or reset, which glides too
   glide: [0.9, 0.02], // seconds, and more per metre: a fall can end far from the lane
   clear: 0.35, // metres a glide stays above the ground
@@ -30,11 +31,12 @@ export const CHASE = { back: 3.3, up: 1.75, ahead: 5, rate: 5, lean: 0.12 };
 
 export const MIRRORS = { width: 320, height: 208, rate: 24, fov: 26, far: 900 }; // rate is pictures per second for each mirror
 export const SELF_SHADOW = { size: 1024, half: 0.85, softness: 1.3 };
-export const SKIN = { hand: 0.0046, body: 0.021, cheapHand: 0.0095, cheapBody: 0.045 }; // metres between points of the rider's surface
+export const SKIN = { hand: 0.0046, body: 0.0155, panel: 0.0095, cheapHand: 0.0095, cheapBody: 0.045 }; // metres between points of the rider's surface
 export const FUEL = { full: 0.82, range: 260000 }; // share of a tank at the start, metres per tank
 
 // Where each bike's parts sit, from the real bikes' wheelbase, tyre sizes, width and height. axle: height is the wheel
 // radius, the mean of the two tyres. grip: middle of the left grip. Idle and redline are estimates; max is the end of the scale.
+// graphic: colour of the stripes on the rider's helmet.
 export const RIGS = {
   scooter: { // Honda Click125
     grip: { x: 0.262, y: 0.99, z: 0.4, sweep: 0.3, drop: 0.07 },
@@ -44,7 +46,7 @@ export const RIGS = {
     mirror: { at: [0.36, 1.19, 0.5], size: [0.07, 0.041], shape: 3, skew: 0.2 },
     hip: [0.1, 0.86, -0.17], knee: [0.17, 0.76, 0.27], foot: [0.13, 0.36, 0.26], toe: [0.14, 0.35, 0.43],
     rpm: { idle: 1700, red: 9500, max: 10000 },
-    paint: 0xdcdcd8, coat: 1, glove: 0x85898c, jacket: 0x4a5560, // pearl white
+    paint: 0xdcdcd8, coat: 1, glove: 0x85898c, jacket: 0x4a5560, graphic: 0x24282c, // pearl white
   },
   underbone: { // Suzuki Raider R150 Fi
     grip: { x: 0.262, y: 0.955, z: 0.42, sweep: 0.26, drop: 0.1 },
@@ -54,7 +56,7 @@ export const RIGS = {
     mirror: { at: [0.35, 1.15, 0.52], size: [0.068, 0.036], shape: 3.4, skew: 0.28 },
     hip: [0.1, 0.87, -0.2], knee: [0.17, 0.68, 0.2], foot: [0.17, 0.32, -0.02], toe: [0.18, 0.3, 0.16],
     rpm: { idle: 1500, red: 11500, max: 13000 },
-    paint: 0x0f3fa6, coat: 1, glove: 0x1d4c9c, jacket: 0x4a4d52, // metallic blue
+    paint: 0x0f3fa6, coat: 1, glove: 0x1d4c9c, jacket: 0x4a4d52, graphic: 0xd9dee2, // metallic blue
   },
   big: { // Kawasaki Dominar 400
     grip: { x: 0.334, y: 1.05, z: 0.45, sweep: 0.3, drop: 0.05 },
@@ -64,6 +66,6 @@ export const RIGS = {
     mirror: { at: [0.405, 1.225, 0.55], size: [0.066, 0.042], shape: 3.2, skew: 0.24 },
     hip: [0.12, 0.9, -0.22], knee: [0.24, 0.72, 0.2], foot: [0.21, 0.36, -0.1], toe: [0.22, 0.33, 0.08],
     rpm: { idle: 1500, red: 9500, max: 11000 },
-    paint: 0x54585d, coat: 0.35, glove: 0x4b4d50, jacket: 0x33363a, // matte charcoal
+    paint: 0x54585d, coat: 0.35, glove: 0x4b4d50, jacket: 0x33363a, graphic: 0xb4babf, // matte charcoal
   },
 };

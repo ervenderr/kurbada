@@ -1,5 +1,5 @@
 // Where the rider's eyes are and where they look. Pure maths on the bike's pose, so it can be tested without a screen.
-// Everything that moves the view is damped, and standing up again glides; only a restart elsewhere cuts.
+// Everything that moves the view is damped, and standing up again glides; a restart or the reset key cuts.
 import * as THREE from 'three';
 import { CAMERA, CHASE } from './config.js';
 
@@ -20,6 +20,7 @@ export function createHelmet({ route, settings, baseFov }) {
   let glide = 1; // 0..1, how far it is
   let glideTime = 1;
   let rising = false; // the glide is up from the ground
+  let turning = false; // only the direction glides, the eyes are already on the bike
   const aim = {};
   const e = new THREE.Euler(0, 0, 0, 'YXZ');
   const q = new THREE.Quaternion();
@@ -151,7 +152,8 @@ export function createHelmet({ route, settings, baseFov }) {
       const cut = !(moved < CAMERA.jump);
       const riding = bike.state !== 'fallen';
       const rate = dt ? wrap(yaw - lastYaw) / dt : lastRate;
-      const placed = cut || moved > Math.max(CAMERA.step, bike.speed * dt * 2) || (riding && (fallen || Math.abs(rate - lastRate) > CAMERA.twist));
+      const jumped = moved > bike.speed * dt * 2 + CAMERA.step; // further than it can ride
+      const placed = cut || jumped || (riding && (fallen || Math.abs(rate - lastRate) > CAMERA.twist));
       last.copy(position);
       lastRate = placed ? NaN : rate; // a jump's own rate says nothing about the next frame
       if (placed) {
@@ -160,8 +162,10 @@ export function createHelmet({ route, settings, baseFov }) {
         glide = cut ? 1 : 0;
         glideTime = CAMERA.glide[0] + CAMERA.glide[1] * (moved || 0);
         rising = fallen;
+        turning = !fallen && jumped; // put elsewhere by the reset key
         from.position.copy(pose.position).sub(position); // relative, so riding off during a glide does not stretch it
         from.quaternion.copy(pose.quaternion);
+        if (turning && Math.abs(wrap(yaw - lastYaw)) > CAMERA.turned) glide = 1;
       }
       state.clock += dt;
       look(dt, input);
@@ -175,10 +179,12 @@ export function createHelmet({ route, settings, baseFov }) {
       if (glide < 1) {
         glide = Math.min(1, glide + dt / glideTime);
         const share = smoothstep(glide, 0, 1);
-        v.copy(from.position).add(position);
-        pose.position.lerpVectors(v, pose.position, share);
-        const ground = route.groundHeight(pose.position.x, pose.position.z);
-        pose.position.y = Math.max(pose.position.y, ground + CAMERA.clear * Math.min(1, 4 - 4 * share));
+        if (!turning) {
+          v.copy(from.position).add(position);
+          pose.position.lerpVectors(v, pose.position, share);
+          const ground = route.groundHeight(pose.position.x, pose.position.z);
+          pose.position.y = Math.max(pose.position.y, ground + CAMERA.clear * Math.min(1, 4 - 4 * share));
+        }
         pose.quaternion.slerp(from.quaternion, 1 - share);
       }
       return pose;

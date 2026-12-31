@@ -3,21 +3,22 @@
 import * as THREE from 'three';
 import { FUEL, RIGS } from './config.js';
 
-// The same time the clock on the wall shows. Redrawn whenever another reading changes, which is often enough.
-const clock = () => new Date().toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }).replace(/ ?[ap]m$/i, '');
+// The time now, written the way the phone beside it writes the time of arrival.
+const wall = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const clock = () => wall.format(Date.now()).replace(/\s?[ap]m$/i, '');
 const SWEEP = 2.25; // radians either side of straight up
 
 // Turn from straight up, clockwise, of a value on a round scale.
 export const needleAngle = (value, max) => -SWEEP + 2 * SWEEP * Math.max(0, Math.min(1.03, value / max));
 
-// What the screens show, in the steps they show it.
-export function readout(bike, out = {}) {
+// What the screens show, in the steps they show it. `ridden` is metres since the start of the ride.
+export function readout(bike, ridden = 0, out = {}) {
   const { rpm } = RIGS[bike.kind];
   out.speed = Math.round(bike.speed * 3.6);
   out.rpm = Math.round((Math.max(0, Math.min(rpm.max, bike.rpm)) / rpm.max) * 40); // bars out of 40
   out.gear = bike.gear;
-  out.fuel = Math.max(0, Math.min(8, Math.ceil((FUEL.full - bike.s / FUEL.range) * 8)));
-  out.trip = Math.floor(bike.s / 100);
+  out.fuel = Math.max(0, Math.min(8, Math.ceil((FUEL.full - ridden / FUEL.range) * 8)));
+  out.trip = Math.floor(ridden / 100);
   return out;
 }
 

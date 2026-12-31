@@ -4,7 +4,7 @@ import { RENDER } from '../config.js';
 import { createScreen, readout } from './gauges.js';
 import { createHelmet, damp } from './helmet.js';
 import { buildCockpit } from './model.js';
-import { wrist } from './hands.js';
+import { SLEEVE, wrist } from './hands.js';
 import { screenMaterial } from './materials.js';
 import { createMirrors, createSelfShadow } from './passes.js';
 
@@ -19,6 +19,12 @@ export function create(ctx) {
   const helmet = createHelmet({ route: ctx.route, settings, baseFov: RENDER.fov });
   const view = ctx.headless ? null : createView(ctx);
   let mode = 'rider';
+  let ridden = 0; // metres, as the finish screen counts them
+  let last = null;
+  ctx.events.on('state', ({ state }) => {
+    if (state === 'riding' && last === 'finished') ridden = 0;
+    last = state;
+  });
 
   function place(dt) {
     const { position, quaternion, fov } = helmet.update(dt, ctx.bike, input, mode);
@@ -28,19 +34,23 @@ export function create(ctx) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
-    view?.update(dt, mode, helmet.rising);
+    view?.update(dt, mode, helmet.rising, ridden);
   }
   // There are no updates behind the menu, where bikes are chosen.
   ctx.events.on('bike', () => place(0));
 
   return {
-    fixedUpdate: (dt) => helmet.fixedUpdate(dt, ctx.bike),
+    fixedUpdate(dt) {
+      helmet.fixedUpdate(dt, ctx.bike);
+      ridden += ctx.bike.speed * dt;
+    },
     update(dt) {
       if (input.take('camera')) mode = mode === 'rider' ? 'chase' : 'rider';
       if (input.take('horizon')) settings.horizonLock = LOCKS.find((v) => v > settings.horizonLock + 0.01) ?? LOCKS[0];
       place(dt);
     },
     get mode() { return mode; },
+    get ridden() { return ridden; },
   };
 }
 
@@ -110,6 +120,7 @@ function createView(ctx) {
       side.arm.position.copy(model.group.worldToLocal(side.hand.localToWorld(at)));
       at.copy(side.elbow);
       side.arm.quaternion.setFromRotationMatrix(aim.lookAt(side.arm.position, at, Y));
+      side.arm.scale.z = side.arm.position.distanceTo(at) / SLEEVE; // the bar turns a wrist away from its elbow
       side.arm.updateMatrixWorld();
     }
   }
@@ -126,11 +137,12 @@ function createView(ctx) {
     model.wheels.forEach((w) => { w.rotation.x = (w.rotation.x + (bike.speed / model.rig.wheels.radius) * dt) % (Math.PI * 2); });
   }
 
-  function showGauges(dt, bike) {
+  function showGauges(dt, bike, ridden) {
     clockScreen += dt;
     if (clockScreen < 0.07 && dt) return; // figures that change faster cannot be read
     clockScreen = 0;
-    model.show(readout(bike, values));
+    values.minute = Math.floor(Date.now() / 60000); // redraws the clock of a bike standing still
+    model.show(readout(bike, ridden, values));
   }
   let clockScreen = 1;
 
@@ -141,7 +153,7 @@ function createView(ctx) {
     mirrors.render(dt, model, settings.mirrors !== false && mode === 'rider' && ctx.bike.state !== 'fallen');
   });
   return {
-    update(dt, next, rising) {
+    update(dt, next, rising, ridden) {
       const { bike } = ctx;
       mode = next;
       // From the helmet the rider has no head, and after a fall no body in the way either.
@@ -152,7 +164,7 @@ function createView(ctx) {
       for (const part of [model.rider, ...model.sides.flatMap((s) => [s.hand, s.arm])]) show(part, !(inside && down));
       moveBike(dt, bike);
       moveHands(dt, bike);
-      showGauges(dt, bike);
+      showGauges(dt, bike, ridden);
     },
   };
 }
