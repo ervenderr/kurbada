@@ -220,6 +220,12 @@ export function shock(b, from, to, r, look) {
   b.add('trim', turned(b, steps(0, 1, 18).map((t, i) => [length * (0.12 + t * 0.7), i % 2 ? r : r * 0.72]), 12).applyMatrix4(put), look);
 }
 
+// The dark guard under a tail that hangs behind the wheel and carries the plate. Stations from the top down: [y, front z, rear z, half width].
+export function rearGuard(b, stations, look) {
+  const skin = sheet(stations.map(([y, front, rear, w]) => [[w * 0.9, y + 0.02, front], [w, y, rear + 0.02], [w * 0.8, y, rear], [0, y, rear - 0.006]]));
+  b.both('trim', panels(b, skin, [0, stations.length - 1], [0, 3], { along: 4 }), look);
+}
+
 // The number plate, left blank, on its hanger under the tail.
 export function plateHolder(b, y, z, width = 0.2) {
   b.add('trim', b.box([width, 0.11, 0.004], [0, y, z], [0.3, 0, 0], 0.002), { color: 0xd8d8d2, rough: 0.5 });
