@@ -1,5 +1,5 @@
 // What is where in the textures made by tools/build-roadside-textures.mjs. Leaf cells are [x, y, width, height] in
-// pixels from the top left, with the stem at the bottom edge (vines hang from the top edge).
+// pixels from the top left, with the stem at the bottom edge (vines are a mat seen from above).
 export const ATLAS = 2048;
 export const CELLS = {
   cogonA: [0, 0, 512, 512],

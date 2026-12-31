@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CHUNK } from '../src/config.js';
 import { BARRIER, CLEAR } from '../src/roadside/config.js';
+import { barrier } from '../src/roadside/furniture.js';
 import { construct, create } from '../src/roadside/index.js';
+import { createMesher } from '../src/roadside/mesher.js';
 import { createPlan, sightSetback } from '../src/roadside/plan.js';
 import { PLANTS } from '../src/roadside/plants.js';
 import { scatter } from '../src/roadside/scatter.js';
@@ -21,24 +24,51 @@ function run(steps) {
 const gardens = Array.from({ length: count }, (_, i) => run(scatter(route, plan, chunk(i))));
 const distance = (x, z) => Math.abs(route.project(x, z, undefined, 90)?.offset ?? 90);
 
-test('barriers are published for collisions, inside the road and never overlapping on a side', async () => {
+test('barriers are published at once: sorted, valid, and where the rails are drawn', async () => {
   const ctx = headless();
   await create(ctx);
   const { barriers } = ctx.roadside;
-  assert.ok(barriers.length > 3);
+  assert.ok(barriers.length > 3 && barriers.length < 300, `${barriers.length} barriers`);
+  assert.deepEqual(barriers.map((b) => b.from), barriers.map((b) => b.from).sort((a, b) => a - b));
+  const p = {};
   for (const side of [1, -1]) {
-    let last = -1;
+    let last = 0;
     for (const b of barriers.filter((o) => o.side === side)) {
+      assert.deepEqual(Object.keys(b).sort(), ['from', 'offset', 'side', 'to']);
       assert.ok(b.from >= last && b.to > b.from && b.to <= route.length, JSON.stringify(b));
+      assert.ok(b.offset * side > route.halfWidth + 1 && b.offset * side < BARRIER.offset, JSON.stringify(b));
       last = b.to;
+      for (let s = b.from; s < b.to; s += 2) {
+        route.place(s, b.offset, p);
+        assert.ok(distance(p.x, p.z) > 4.9, `a rail at ${s} is on another part of the road`);
+        assert.ok(route.place(s, side * 5.05, p).y - route.place(s, side * 5.6, {}).y < 0.1, `a rail at ${s} stands in the ditch`);
+      }
     }
   }
+  // the drawn shapes reach the published face and go no further
+  for (const b of plan.barriers) {
+    const from = Math.max(b.from, b.to - 30);
+    const solid = createMesher();
+    run(barrier(solid, route, { ...b, from, first: false, last: false }));
+    const { position } = run(solid.done()).attributes;
+    let face = Infinity;
+    for (let k = 0; k < position.count; k++) face = Math.min(face, b.side * route.project(position.getX(k), position.getZ(k), (from + b.to) / 2).offset);
+    assert.ok(Math.abs(face - Math.abs(b.offset)) < 0.08, `${b.kind} at ${b.from}: ${face.toFixed(3)} for ${b.offset}`);
+  }
 });
+
+// How far each plant spreads below knee height, measured from its model.
+const spread = Object.fromEntries(Object.entries(PLANTS).map(([name, { make }]) => {
+  const { position } = make().attributes;
+  let far = 0;
+  for (let i = 0; i < position.count; i++) if (position.getY(i) < 1.2) far = Math.max(far, Math.hypot(position.getX(i), position.getZ(i)));
+  return [name, far];
+}));
 
 test('no plant stands on any part of the road or its shoulder, and all stand on the ground', () => {
   for (const { list } of gardens) {
     for (const o of list) {
-      assert.ok(distance(o.x, o.z) > CLEAR, `${o.name} at ${o.x.toFixed()}, ${o.z.toFixed()}`);
+      assert.ok(distance(o.x, o.z) > CLEAR + spread[o.name] * o.scale - 0.02, `${o.name} at ${o.x.toFixed()}, ${o.z.toFixed()}`);
       assert.ok(Math.abs(o.y - route.groundHeight(o.x, o.z)) < 0.2);
     }
   }
@@ -58,14 +88,18 @@ test('every corner of every building is clear of the road', () => {
 });
 
 test('posts and poles stand off the lanes', () => {
-  for (const o of [...plan.posts, ...plan.poles]) assert.ok(distance(o.x, o.z) >= BARRIER.offset - 0.5, `${o.kind ?? 'pole'} at ${o.s}`);
+  for (const o of [...plan.posts, ...plan.poles]) {
+    assert.ok(distance(o.x, o.z) >= BARRIER.offset - 0.5, `${o.kind ?? 'pole'} at ${o.s}`);
+    const ditch = route.place(o.s, o.side * 5.05).y - route.place(o.s, o.side * 5.6).y > 0.1;
+    if (ditch) assert.ok(distance(o.x, o.z) > 6.2, `${o.kind ?? 'pole'} at ${o.s} stands in the ditch`);
+  }
 });
 
 test('nothing solid that is built reaches over the lanes below 4.5 m', () => {
   for (let i = 0; i < count; i++) {
     const { solid } = run(construct(route, plan, chunk(i)));
     if (solid.empty) continue;
-    const { position } = solid.done().attributes;
+    const { position } = run(solid.done()).attributes;
     for (let k = 0; k < position.count; k++) {
       const near = route.project(position.getX(k), position.getZ(k), undefined, 60);
       if (!near || Math.abs(near.offset) > route.halfWidth + 0.4) continue;
@@ -82,7 +116,12 @@ test('the inside of a tight bend is kept open for looking through', () => {
 
 test('a chunk is the same each time it is built', () => {
   const again = run(scatter(route, plan, chunk(7)));
-  assert.deepEqual(again.list, gardens[7].list);
+  assert.deepEqual(again, gardens[7]);
+  const shapes = () => {
+    const { solid, signs, lines } = run(construct(route, plan, chunk(12)));
+    return [solid, signs].flatMap((m) => Object.values(run(m.done()).attributes).map((a) => a.array)).concat(lines);
+  };
+  assert.deepEqual(shapes(), shapes());
 });
 
 test('the near plants never outgrow the space kept for them', () => {
@@ -100,14 +139,28 @@ test('near plants stay under 3000 triangles', () => {
   for (const [name, { make }] of Object.entries(PLANTS)) assert.ok(make().index.count / 3 < 3000, name);
 });
 
-test('building a chunk hands back control often', () => {
-  let worst = [];
-  const steps = scatter(route, plan, chunk(12));
-  for (let done = false; !done;) {
-    const began = performance.now();
-    done = steps.next().done;
-    worst.push(performance.now() - began);
+test('building a chunk hands back control within a millisecond', () => {
+  const jobs = { plants: () => scatter(route, plan, chunk(12)), 'built things': function* built() {
+    const { solid } = yield* construct(route, plan, chunk(24)); // has a cafe, the largest building
+    yield* solid.done();
+  } };
+  for (const [name, job] of Object.entries(jobs)) {
+    const best = []; // of several runs: the steps are the same each time, the machine's pauses are not
+    for (let n = 0; n < 6; n++) {
+      const steps = job();
+      for (let k = 0, done = false; !done; k++) {
+        const began = performance.now();
+        done = steps.next().done;
+        best[k] = Math.min(best[k] ?? Infinity, performance.now() - began);
+      }
+    }
+    assert.ok(Math.max(...best) < 1, `${name}: ${Math.max(...best).toFixed(2)} ms`);
   }
-  worst.sort((a, b) => b - a);
-  assert.ok(worst[2] < 2, `${worst[2].toFixed(2)} ms`); // a stray pause of the machine may spoil one or two
+});
+
+test('signs carry no real brand names', () => {
+  const source = readFileSync(new URL('../src/roadside/signs.js', import.meta.url), 'utf8').toLowerCase();
+  for (const brand of ['coca', 'pepsi', 'sprite', 'royal tru', 'globe', 'smart', 'tnt', 'gcash', 'palawan', 'cebuana', 'san miguel', 'red horse', 'ginebra', 'tanduay', 'marlboro', 'petron', 'shell', 'caltex', 'seaoil', 'phoenix', 'jollibee', 'mang inasal', 'nescafe', 'milo', 'lucky me', 'honda', 'yamaha', 'suzuki', 'kawasaki', '7-eleven', 'alfamart', 'puregold', 'vulcaseal', 'michelin']) {
+    assert.ok(!new RegExp(`\\b${brand}`).test(source), brand);
+  }
 });

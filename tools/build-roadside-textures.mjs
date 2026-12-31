@@ -156,18 +156,21 @@ async function paint(CELLS, ATLAS, SURFACES, SIZE) {
       }
     }
   });
-  // Creepers hanging down a cut slope: the cell's top edge is where they are rooted.
+  // A mat of creepers with a ragged outline: thick in the middle, single runners at the edges.
   inside('vines', (w, h) => {
     const all = [];
-    for (let i = 0; i < 26; i++) {
-      const x = w * (0.04 + (0.92 * i) / 25);
-      const drop = h * range(0.45, 0.97);
-      const swing = range(-30, 30);
-      curve([[x, 0], [x + swing, drop * 0.5], [x, drop]], 3, '#5a5a30');
-      for (let y = 0; y < drop; y += range(16, 30)) all.push([x + swing * 2 * (y / drop) * (1 - y / drop) + range(-16, 16), y - 18, Math.PI + range(-1.1, 1.1), rnd(), 1 - (0.45 * y) / drop]);
+    for (let i = 0; i < 90; i++) {
+      const a = (i / 90) * Math.PI * 2;
+      const reach = range(0.55, 0.93) * (0.88 + 0.12 * Math.sin(a * 5 + 1));
+      const tip = [w / 2 + Math.cos(a) * reach * w * 0.5, h / 2 + Math.sin(a) * reach * h * 0.5];
+      curve([[w / 2, h / 2], [w / 2 + Math.cos(a + 0.3) * reach * w * 0.25, h / 2 + Math.sin(a + 0.3) * reach * h * 0.25], tip], 2, '#5a5a30');
+      for (let k = 0; k < 34; k++) {
+        const f = Math.sqrt(rnd());
+        all.push([w / 2 + (tip[0] - w / 2) * f + range(-10, 10), h / 2 + (tip[1] - h / 2) * f + range(-10, 10), Math.PI + range(-1.3, 1.3), rnd(), 1 - 0.35 * f]);
+      }
     }
     all.sort((p, q) => p[3] - q[3]);
-    for (const [x, y, a, z, k] of all) stamp(pick(hearts), x, y, 62 * k * range(0.7, 1.2), a, `hue-rotate(${range(14, 36)}deg) saturate(0.95) brightness(${0.42 + z * 0.5})`);
+    for (const [x, y, a, z, k] of all) stamp(pick(hearts), x, y - 14, 36 * k * range(0.7, 1.25), a, `hue-rotate(${range(14, 36)}deg) saturate(0.95) brightness(${0.42 + z * 0.5})`);
   });
   // Cogon and other tall grass: long thin arching blades, green at the foot and straw at the tips.
   const blades = (count, { height, lean, dry, plumes = 0, width = 5 }) => (w, h) => {
@@ -194,23 +197,24 @@ async function paint(CELLS, ATLAS, SURFACES, SIZE) {
       g.fill();
     }
     for (let i = 0; i < plumes; i++) {
-      const x = w / 2 + range(-0.3, 0.3) * w;
-      const lean2 = range(-0.12, 0.12);
+      const x = w / 2 + range(-0.36, 0.36) * w;
+      const lean2 = range(-0.14, 0.14);
       const top = h * range(0.72, 0.97);
       const tip = [x + lean2 * w, h - top];
-      curve([[x, h], [x, h - top * 0.6], tip], 3, '#9a8f5c');
-      for (let k = 0; k < 90; k++) {
+      curve([[x, h], [x, h - top * 0.6], tip], 2.5, '#9a8f5c');
+      const side = Math.sign(lean2);
+      const long = h * range(0.13, 0.2);
+      for (let k = 0; k < 130; k++) { // fine hairs that all trail to one side
         const f = rnd();
-        g.fillStyle = `hsl(44 ${range(18, 34)}% ${range(66, 88)}%)`;
-        g.beginPath();
-        g.ellipse(tip[0] - lean2 * f * 60 + range(-1, 1) * 8 * Math.sin(f * 3), tip[1] + f * h * 0.17, 3, 8, lean2 * 3, 0, 7);
-        g.fill();
+        const [px, py] = [tip[0] - lean2 * f * 60, tip[1] + f * long];
+        const hair = range(6, 17) * Math.sin(0.35 + f * 2.5);
+        curve([[px, py], [px + side * hair * 0.6 + range(-4, 4), py - hair * 0.5], [px + side * hair + range(-3, 3), py + hair * 0.35]], 1.3, `hsl(${range(34, 46)} ${range(20, 34)}% ${range(50, 74)}%)`);
       }
     }
   };
   inside('cogonA', blades(330, { height: 0.99, lean: 0.2, dry: 0.1, width: 3.2 }));
   inside('cogonB', blades(290, { height: 0.95, lean: 0.27, dry: 0.26, width: 3.6 }));
-  inside('plumes', blades(260, { height: 0.72, lean: 0.26, dry: 0.25, plumes: 13, width: 3.2 }));
+  inside('plumes', blades(260, { height: 0.72, lean: 0.26, dry: 0.25, plumes: 17, width: 3.2 }));
   inside('fernA', (w, h) => stamp(fronds[0], w / 2, h, h * 0.99, 0, 'saturate(1.15) brightness(1.55)', (w * 0.94) / ((fronds[0].width / fronds[0].height) * h)));
   inside('fernB', (w, h) => stamp(fronds[1], w / 2, h, h * 0.99, 0, 'saturate(1.15) brightness(1.65)', (w * 0.94) / ((fronds[1].width / fronds[1].height) * h)));
   inside('gabi', (w, h) => stamp(hearts[0], w / 2, h, h * 0.98, 0, 'hue-rotate(32deg) saturate(0.9) brightness(0.72)', 0.98));

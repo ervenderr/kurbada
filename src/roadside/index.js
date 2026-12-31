@@ -37,7 +37,7 @@ export function* construct(route, plan, { index, from, to }) {
   }
   for (const f of plan.features) {
     if (!inside(f.s)) continue;
-    raise(solid, signs, f, random(f.seed * 31 + 5));
+    yield* raise(solid, signs, f, random(f.seed * 31 + 5), route.groundHeight);
     yield;
   }
   // Fiesta flags across the village street, well above any truck.
@@ -57,14 +57,19 @@ export function* construct(route, plan, { index, from, to }) {
 export async function create(ctx) {
   const { route, scene, streamer, renderer } = ctx;
   const plan = createPlan(route);
-  ctx.roadside = { barriers: plan.barriers.map(({ from, to, side }) => ({ from, to, side })) };
+  ctx.roadside = { barriers: plan.barriers.map(({ from, to, side, offset }) => ({ from, to, side, offset })) };
   if (ctx.headless) return {};
 
   const [textures, solidMaterial] = await Promise.all([loadLeaves(ctx.loading), loadSurfaces(ctx.loading)]);
   const signMaterial = new THREE.MeshStandardMaterial({ map: drawSigns(KM_START), roughness: 0.55, metalness: 0 });
   const wireMaterial = new THREE.LineBasicMaterial({ color: 0x15171a });
   const foliage = createFoliage({ scene, renderer, textures });
-  for (const tile of hillForest(route)) scene.add(Object.assign(foliage.flat(tile), { name: 'hills' }));
+  for (const tile of hillForest(route)) {
+    const steps = foliage.flat(tile);
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    scene.add(Object.assign(step.value, { name: 'hills' }));
+  }
 
   const details = new Map(); // chunk index -> meshes only drawn near enough to read
   streamer.add({
@@ -80,6 +85,7 @@ export async function create(ctx) {
         return mesh;
       };
       const garden = yield* scatter(route, plan, chunk);
+      yield;
       const seen = new Map();
       const distant = garden.list.filter(({ name }) => {
         const { far = 1 } = PLANTS[name];
@@ -87,19 +93,19 @@ export async function create(ctx) {
         seen.set(name, n);
         return far && n % far === 0;
       }).map((o) => {
-        const wide = (PLANTS[o.name].far ?? 1) > 1 ? 1.7 : 1; // one card for a few tufts
+        const wide = (PLANTS[o.name].far ?? 1) > 1 && o.scale > 0.65 ? 1.7 : 1; // one card for a few tufts, but never over the road
         return { ...o, width: o.scale * wide, height: o.high * (wide > 1 ? 1.1 : 1), near: true };
       });
       yield;
-      const cards = foliage.flat(distant);
+      const cards = yield* foliage.flat(distant);
       made.push(cards.geometry);
       object.add(cards);
       yield;
       const { solid, signs, lines } = yield* construct(route, plan, chunk);
-      const built = solid.empty ? null : add(solid.done(), solidMaterial);
+      const built = solid.empty ? null : add(yield* solid.done(), solidMaterial);
       yield;
       const small = []; // not worth a draw call from far away
-      if (!signs.empty) small.push(add(signs.done(), signMaterial));
+      if (!signs.empty) small.push(add(yield* signs.done(), signMaterial));
       if (lines.length) small.push(add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)), wireMaterial, THREE.LineSegments));
       details.set(chunk.index, small);
       foliage.plant(garden);

@@ -127,10 +127,14 @@ export function createMesher() {
     },
     get empty() { return !index.length; },
     get triangles() { return index.length / 3; },
-    done() {
+    *done() {
       const g = new THREE.BufferGeometry();
-      for (const [name, data, size] of [['position', position, 3], ['normal', normal, 3], ['uv', uv, 2], ['color', color, 3], ['look', look, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
+      for (const [name, data, size] of [['position', position, 3], ['normal', normal, 3], ['uv', uv, 2], ['color', color, 3], ['look', look, 3]]) {
+        g.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
+        yield;
+      }
       g.setIndex(index);
+      yield;
       g.computeBoundingSphere();
       return g;
     },

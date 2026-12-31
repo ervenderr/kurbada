@@ -2,16 +2,17 @@
 import { BARRIER, POLE } from './config.js';
 import { PICTURE } from './signs.js';
 
-const ZINC = { tint: 0xa9afb1, rough: 0.62, metal: 0.45 };
+const ZINC = { tint: 0xa6a59c, rough: 0.7, metal: 0.2 };
 // The W of the beam, seen from its end: [out from the post towards the road, height].
 const BEAM = [[0.02, 0.44], [0.085, 0.49], [0.085, 0.545], [0.02, 0.6], [0.085, 0.655], [0.085, 0.71], [0.02, 0.76]];
 const WALL = [[0.28, -0.4], [0.28, 0.08], [0.13, 0.3], [0.09, 0.8], [-0.09, 0.8], [-0.13, 0.3], [-0.28, 0.08], [-0.28, -0.4]];
-const YELLOW = 0xf0b400;
+const YELLOW = 0xe0a818;
 const BLACK = 0x1a1a1a;
 
 // Skins a cross-section along the road. `shape` is [towards the road, height] pairs.
-function sweep(m, route, { from, to, side }, shape, style, { step = 2, slope = 0 } = {}) {
+function sweep(m, route, { from, to, side }, shape, style, { step = 2 } = {}) {
   const p = {};
+  const q = {};
   const rows = [];
   const count = Math.max(1, Math.round((to - from) / step));
   const order = side > 0 ? shape : [...shape].reverse(); // keeps the faces turned outwards on both sides
@@ -19,7 +20,7 @@ function sweep(m, route, { from, to, side }, shape, style, { step = 2, slope = 0
     const s = from + ((to - from) * i) / count;
     route.at(s, p);
     const [rx, rz] = [-Math.cos(p.yaw), Math.sin(p.yaw)]; // right
-    const ground = p.y - slope;
+    const ground = route.place(s, side * BARRIER.offset, q).y;
     let across = 0;
     const row = [];
     for (let k = 0; k < order.length - 1; k++) { // two points an edge, for hard creases
@@ -50,7 +51,7 @@ export function* barrier(m, route, piece) {
     // Painted in 2 m blocks, yellow and black, as on mountain bends.
     for (let s = from; s < to - 0.01; s += 2) {
       const block = Math.round(s / 2);
-      sweep(m, route, { from: s, to: Math.min(to, s + 2), side }, WALL, { layer: 'plaster', tint: block % 2 ? YELLOW : 0x262523, rough: 0.85 }, { step: 1 });
+      sweep(m, route, { from: s, to: Math.min(to, s + 2), side }, WALL, { layer: 'concrete', tint: block % 2 ? YELLOW : 0x3b352c, rough: 0.9 }, { step: 1 });
       if (block % 10 === 0) yield;
     }
     for (const [s, there] of [[from, first], [to, last]]) {
@@ -119,7 +120,7 @@ export function pole(m, o, index) {
     m.box(0.5, 0.09, 0.16, { x: o.side * 1.75, y: 7.88, tint: 0xd9dbd8, rough: 0.4 });
   }
   m.box(0.34, 0.5, 0.2, { y: 6.1, z: 0.16, tint: 0x3b3d3e, rough: 0.6 }); // cable box and its coil
-  m.tube(Array.from({ length: 11 }, (_, k) => [Math.cos((k / 10) * 6.283) * 0.3, 5.6 + Math.sin((k / 10) * 6.283) * 0.3, -0.16]), 0.025, 4, { tint: 0x141414 });
+  m.tube(Array.from({ length: 11 }, (_, k) => [Math.cos((k / 10) * 6.283) * 0.17, 5.6 + Math.sin((k / 10) * 6.283) * 0.2, -0.16]), 0.03, 4, { tint: 0x141414 });
 }
 
 // Line pieces for the sagging wires from one pole to the next, as pairs of points.

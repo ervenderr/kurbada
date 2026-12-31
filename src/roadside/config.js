@@ -1,14 +1,18 @@
 // Metres and seconds. Everything the roadside can be tuned with.
 export const CLEAR = 5.6; // nothing but rails, posts and signs stands closer to the centre line than this
 export const BARRIER = {
-  offset: 5.3,
+  offset: 5.3, // centre line of the posts
   fall: 2.6, // metres of drop 25 m out before the outside of a bend gets a rail
-  sheer: 4.2, // this much drop gets one on a straight too
+  sheer: 5.5, // this much drop gets one on a straight too
   bend: 1 / 140, // curvature that counts as a bend
   join: 26, // shorter gaps are closed
   shortest: 24,
+  tight: 1 / 55, // bends that get concrete instead of steel
+  lead: 12, // metres the concrete starts before such a bend
+  face: { rail: 0.085, concrete: 0.28 }, // how far each kind sticks out from `offset` towards the road
 };
 export const SIGHT = 36; // metres of road a rider should see through the inside of a bend
+export const DITCH = 6.2; // the drain on the uphill side ends here, so posts there stand further out
 export const POLE = { gap: 44, offset: 6.6, height: 9.2, sag: 1.1 };
 export const KM_START = 46; // number on the first kilometre post
 export const VILLAGES = { count: 5, length: 240, apart: 1100, firstAfter: 250 };

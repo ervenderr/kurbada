@@ -73,6 +73,21 @@ function sheet() {
     });
   }
 
+  // A mat lying on the ground, `rise` high in the middle and tucked under at its edges.
+  function mat(cell, { width, length, rise, shade = [0.6, 1] }) {
+    const [across, along] = [4, 6];
+    const dome = v(0, -1.2, 0);
+    for (let j = 0; j <= along; j++) {
+      for (let i = 0; i <= across; i++) {
+        const [a, b] = [i / across - 0.5, j / along - 0.5];
+        const high = Math.max(0, 1 - 4 * a * a) * Math.max(0, 1 - 4 * b * b);
+        const p = v(a * width, -0.12 + rise * Math.sqrt(high) * (0.8 + 0.2 * Math.sin(i * 2.3 + j * 1.7)), b * length);
+        const n = vertex(p, p.clone().sub(dome).normalize(), at(cell, a + 0.5, b + 0.5), 0.02 * high, shade[0] + (shade[1] - shade[0]) * high);
+        if (i && j) data.index.push(n - across - 2, n - across - 1, n - 1, n - across - 1, n, n - 1);
+      }
+    }
+  }
+
   function done() {
     const g = new THREE.BufferGeometry();
     for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['aux', 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(data[name], size));
@@ -80,7 +95,7 @@ function sheet() {
     g.computeBoundingBox();
     return g;
   }
-  return { leaf, stem, done };
+  return { leaf, stem, mat, done };
 }
 
 const around = (a, y = 0) => v(Math.cos(a), y, Math.sin(a));
@@ -144,16 +159,19 @@ function thicket() {
   return s.done();
 }
 
-// Creepers that have swallowed a bank or a stump. Laid on slopes with the instance's tilt.
+// Creepers that have swallowed a bank: a mat with sprigs standing out of it. Its length runs down the slope.
 function vines() {
   const s = sheet();
-  const centre = v(0, -1.4, 0);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.3;
-    // the cell hangs from its top edge, so the card is built from its tip upwards
-    s.leaf('vines', around(a, 0).multiplyScalar(1.9).setY(-0.25), around(a, 0).multiplyScalar(-1).setY(0.62 + (i % 3) * 0.16), sideways(a), { length: 2.3, width: 2.5, dome: centre, droop: -0.12, steps: 2, sway: [0.03, 0], shade: [0.62, 1], flip: i % 2 === 1 });
+  s.mat('vines', { width: 2.5, length: 4, rise: 0.5 });
+  const rnd = random(12);
+  const dome = v(0, -1, 0);
+  for (let i = 0; i < 15; i++) {
+    const a = i * 2.39996;
+    const r = Math.sqrt((i + 0.5) / 15);
+    const root = v(Math.cos(a) * r * 0.75, 0.4 * (1 - r) - 0.05, Math.sin(a) * r * 1.4);
+    const size = rnd.range(0.45, 0.8);
+    s.leaf(i % 4 ? 'weeds' : 'broad', root, around(rnd.range(0, 6.3), 1.1), sideways(rnd.range(0, 6.3)), { length: size, width: size * 1.15, dome, droop: 0.1, sway: [0, 0.06], shade: [0.5, 1], flip: rnd.chance(0.5) });
   }
-  s.leaf('vines', v(0, 0.95, 1.2), v(0, 0.05, -1), v(1, 0, 0), { length: 2.6, width: 2.4, dome: centre, droop: 0.1, shade: [0.9, 1] });
   return s.done();
 }
 
@@ -251,24 +269,24 @@ function bamboo(seed) {
 }
 
 // `reach` and `most` say how far and how many are drawn as models. `far` thins and widens the cards used beyond that.
-// `radius` keeps plants apart from buildings. `shadow` is only for what throws a shadow worth its cost.
+// `radius` keeps plants apart from buildings, `foot` is how far they spread near the ground. `shadow` is only for what throws a shadow worth its cost.
 export const PLANTS = {
-  cogonA: { ...GRASS, make: () => grass('cogonA', { height: 1.5, width: 1.9 }), far: 3, radius: 0.5 },
-  cogonB: { ...GRASS, make: () => grass('cogonB', { height: 1.2, width: 2, lean: 0.24 }), far: 3, radius: 0.5 },
-  plumes: { ...GRASS, most: 700, make: () => grass('plumes', { height: 1.9, width: 1.8 }), far: 2, radius: 0.5 },
-  weeds: { ...GRASS, most: 1500, make: () => bush('weeds', { radius: 0.4, height: 0.5, cards: 6, size: 0.62, base: 0, seed: 3 }), far: 0, radius: 0.4 },
-  fern: { ...GRASS, most: 900, make: fern, far: 0, radius: 0.6 },
-  gabi: { ...GRASS, most: 300, make: gabi, far: 0, radius: 0.6 },
-  thicket: { ...BUSH, most: 1600, make: thicket, radius: 0.7 },
-  shrub: { ...BUSH, make: () => bush('broad', { radius: 1.1, height: 1.7, cards: 20, size: 1.15, seed: 5 }), radius: 1.2, shadow: true },
-  cassava: { ...BUSH, make: () => bush('cassava', { radius: 0.9, height: 1.8, cards: 14, size: 1.2, base: 0.3, seed: 9 }), radius: 1, shadow: true },
-  bougainvillea: { ...BUSH, most: 60, make: () => bush('bougainvillea', { radius: 1.2, height: 1.9, cards: 22, size: 1.2, seed: 6 }), radius: 1.2, shadow: true },
-  vines: { ...BUSH, make: vines, radius: 1.6 },
-  banana: { ...TREE, make: () => banana(4), radius: 1.6, shadow: true },
-  coconut: { ...TREE, most: 100, make: () => coconut(8), radius: 1, shadow: true },
-  bamboo: { ...TREE, most: 100, make: () => bamboo(2), radius: 2, shadow: true },
-  mango: { ...TREE, make: () => tree({ seed: 11, cell: 'glossy', bark: 'barkDark', tall: 8.5, trunk: 0.3, spread: 3.5, clumps: 13, perClump: 18, size: 1.2, thick: 0.24, low: 0.36 }), radius: 2.4, shadow: true },
-  narra: { ...TREE, make: () => tree({ seed: 23, cell: 'broad', bark: 'barkDark', tall: 11, trunk: 0.42, spread: 3.7, clumps: 14, perClump: 18, size: 1.32, thick: 0.22, low: 0.45 }), radius: 2.4, shadow: true },
-  ipil: { ...TREE, make: () => tree({ seed: 31, cell: 'feather', bark: 'barkPale', tall: 8, trunk: 0.38, spread: 3.3, clumps: 13, perClump: 16, size: 1.4, thick: 0.13, flat: 0.55, low: 0.5 }), radius: 1.6, shadow: true },
-  lauan: { ...TREE, most: 100, make: () => tree({ seed: 47, cell: 'broad', bark: 'barkPale', tall: 17, trunk: 0.62, spread: 4.2, clumps: 13, perClump: 17, size: 1.65, thick: 0.3, low: 0.64 }), radius: 2, shadow: true },
+  cogonA: { ...GRASS, make: () => grass('cogonA', { height: 1.5, width: 1.9 }), far: 3, radius: 0.5, foot: 1 },
+  cogonB: { ...GRASS, make: () => grass('cogonB', { height: 1.2, width: 2, lean: 0.24 }), far: 3, radius: 0.5, foot: 1.1 },
+  plumes: { ...GRASS, most: 700, make: () => grass('plumes', { height: 1.9, width: 1.8 }), far: 2, radius: 0.5, foot: 0.95 },
+  weeds: { ...GRASS, most: 1500, make: () => bush('weeds', { radius: 0.4, height: 0.5, cards: 6, size: 0.62, base: 0, seed: 3 }), far: 0, radius: 0.4, foot: 0.9 },
+  fern: { ...GRASS, most: 900, make: fern, far: 0, radius: 0.6, foot: 1.1 },
+  gabi: { ...GRASS, most: 300, make: gabi, far: 0, radius: 0.6, foot: 1.15 },
+  thicket: { ...BUSH, most: 1600, make: thicket, radius: 0.7, foot: 1.8 },
+  shrub: { ...BUSH, make: () => bush('broad', { radius: 1.1, height: 1.7, cards: 20, size: 1.15, seed: 5 }), radius: 1.2, foot: 1.75, shadow: true },
+  cassava: { ...BUSH, make: () => bush('cassava', { radius: 0.9, height: 1.8, cards: 14, size: 1.2, base: 0.3, seed: 9 }), radius: 1, foot: 1.8, shadow: true },
+  bougainvillea: { ...BUSH, most: 60, make: () => bush('bougainvillea', { radius: 1.2, height: 1.9, cards: 22, size: 1.2, seed: 6 }), radius: 1.2, foot: 1.8, shadow: true },
+  vines: { reach: 130, most: 900, far: 0, make: vines, radius: 1.6, foot: 2.4 },
+  banana: { ...TREE, make: () => banana(4), radius: 1.6, foot: 1.2, shadow: true },
+  coconut: { ...TREE, most: 100, make: () => coconut(8), radius: 1, foot: 0.3, shadow: true },
+  bamboo: { ...TREE, most: 100, make: () => bamboo(2), radius: 2, foot: 1, shadow: true },
+  mango: { ...TREE, make: () => tree({ seed: 11, cell: 'glossy', bark: 'barkDark', tall: 8.5, trunk: 0.3, spread: 3.5, clumps: 13, perClump: 18, size: 1.2, thick: 0.24, low: 0.36 }), radius: 2.4, foot: 0.4, shadow: true },
+  narra: { ...TREE, make: () => tree({ seed: 23, cell: 'broad', bark: 'barkDark', tall: 11, trunk: 0.42, spread: 3.7, clumps: 14, perClump: 18, size: 1.32, thick: 0.22, low: 0.45 }), radius: 2.4, foot: 0.4, shadow: true },
+  ipil: { ...TREE, make: () => tree({ seed: 31, cell: 'feather', bark: 'barkPale', tall: 8, trunk: 0.38, spread: 3.3, clumps: 13, perClump: 16, size: 1.4, thick: 0.13, flat: 0.55, low: 0.5 }), radius: 1.6, foot: 0.3, shadow: true },
+  lauan: { ...TREE, most: 100, make: () => tree({ seed: 47, cell: 'broad', bark: 'barkPale', tall: 17, trunk: 0.62, spread: 4.2, clumps: 13, perClump: 17, size: 1.65, thick: 0.3, low: 0.64 }), radius: 2, foot: 0.5, shadow: true },
 };

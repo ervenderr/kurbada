@@ -4,11 +4,13 @@ import * as THREE from 'three';
 import { ATLAS } from './atlas.js';
 import { FADE, REFILL, SHADE, TREE } from './config.js';
 import { PLANTS } from './plants.js';
+import { FLAT } from './scatter.js';
 
 const NAMES = Object.keys(PLANTS);
 // Several trees in one picture, for hills far away: [kind, across, depth, size].
 const GROVE = [['narra', -9, -3, 1], ['mango', -4.5, 1, 1.05], ['lauan', 0.5, -4, 0.72], ['ipil', 4, 2, 0.95], ['narra', 8.5, -1, 0.85], ['mango', 11.5, 1, 0.8], ['mango', -12, 1, 0.75]];
 const SHEET = { width: 2048, height: 1536, cell: 512, columns: 4 }; // pictures of the plants
+const RIM = 0.06; // empty share of a picture around the plant
 const SMALL = 256; // grass and bushes share a cell four ways
 
 const clock = { uTime: { value: 0 }, uEye: { value: new THREE.Vector3() } };
@@ -19,20 +21,21 @@ function patch(source, chunk, code, { replace = false } = {}) {
   return source.replace(include, replace ? code : `${include}\n${code}`);
 }
 
+const LEAN = 'vec2 lean() { return vec2(floor(iShape.w / 256.0), mod(iShape.w, 256.0)) / 63.5 - 2.0; }';
 const NEAR_HEAD = `
 attribute vec4 iPlace; // x, y, z, yaw
-attribute vec4 iShape; // width, height, tint, tilt
+attribute vec4 iShape; // width, height, tint, slope of the ground (see packSlope)
 attribute vec2 aux;
 uniform float uTime; uniform vec3 uEye; uniform float uReach;
 varying vec3 vPlant; // tint, shade, how solid
+${LEAN}
 vec3 turn(vec3 p) {
-  float c = cos(iShape.w), s = sin(iShape.w);
-  p = vec3(p.x, c * p.y - s * p.z, s * p.y + c * p.z);
-  c = cos(iPlace.w); s = sin(iPlace.w);
+  float c = cos(iPlace.w), s = sin(iPlace.w);
   return vec3(c * p.x + s * p.z, p.y, c * p.z - s * p.x);
 }`;
 const NEAR_PLACE = `
 transformed = turn(position * iShape.xyx);
+transformed.y += dot(lean(), transformed.xz);
 float phase = iPlace.x * 0.13 + iPlace.z * 0.17;
 float gust = 0.45 + 0.4 * sin(uTime * 1.1 + phase) + 0.2 * sin(uTime * 3.1 + phase * 2.7 + position.y * 1.7);
 transformed += vec3(0.8, -0.12, 0.6) * gust * aux.x + iPlace.xyz;
@@ -62,7 +65,7 @@ function nearMaterials(textures, reach) {
   const material = new THREE.MeshStandardMaterial({ ...textures, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.72, envMapIntensity: 0.9 });
   material.onBeforeCompile = (shader) => {
     vertex(shader);
-    shader.vertexShader = patch(shader.vertexShader, 'beginnormal_vertex', 'vec3 objectNormal = turn(normal / iShape.xyx);', { replace: true });
+    shader.vertexShader = patch(shader.vertexShader, 'beginnormal_vertex', 'vec3 objectNormal = turn(normal / iShape.xyx); objectNormal.xz -= lean() * objectNormal.y;', { replace: true });
     let f = patch(shader.fragmentShader, 'common', 'varying vec3 vPlant;');
     f = patch(f, 'alphamap_fragment', LEAF.replace('FADE_TEST', `vPlant.z <= ${NOISE}`));
     shader.fragmentShader = dull(patch(f, 'normal_fragment_begin', NORMAL, { replace: true }));
@@ -75,17 +78,19 @@ function nearMaterials(textures, reach) {
 const FAR_HEAD = `
 attribute vec4 iPlace; // x, y, z, width
 attribute vec4 iRect; // corner and size in the picture sheet; a negative width mirrors it
-attribute vec4 iShape; // height, tint, reach of the model it stands in for, random
+attribute vec4 iShape; // height, tint, reach of the model it stands in for, slope of the ground
 uniform vec3 uEye;
 varying vec3 vPlant;
-varying vec2 vCard;`;
+varying vec2 vCard;
+${LEAN}`;
 const FAR_PLACE = `
 vec2 toward = normalize(uEye.xz - iPlace.xz + 0.001);
 vec3 right = vec3(toward.y, 0.0, -toward.x);
-transformed = iPlace.xyz + right * position.x * iPlace.w + vec3(0.0, position.y * iShape.x, 0.0);
+vec3 wide = right * position.x * iPlace.w;
+transformed = iPlace.xyz + wide + vec3(0.0, position.y * iShape.x + dot(lean(), wide.xz), 0.0);
 vMapUv = iRect.xy + vec2(position.x + 0.5, position.y) * iRect.zw;
 vAlphaMapUv = vMapUv;
-vCard = vec2(position.x, position.y);
+vCard = vec2(abs(position.x) * 2.0, position.y);
 float gone = iShape.z > 0.0 ? smoothstep(iShape.z - ${FADE.toFixed(1)}, iShape.z, distance(iPlace.xz, uEye.xz)) : 1.0;
 vPlant = vec3(iShape.y, 1.0, gone);
 if (gone <= 0.0) transformed = vec3(0.0, -1.0e5, 0.0);`;
@@ -100,8 +105,9 @@ function farMaterial(map) {
     let g = patch(shader.vertexShader, 'common', FAR_HEAD);
     g = patch(g, 'beginnormal_vertex', FAR_NORMAL, { replace: true });
     shader.vertexShader = patch(g, 'begin_vertex', FAR_PLACE.replace('vec2 toward = normalize(uEye.xz - iPlace.xz + 0.001);', ''));
-    let f = patch(shader.fragmentShader, 'common', 'varying vec3 vPlant;');
-    f = patch(f, 'alphamap_fragment', `diffuseColor.a = texture2D(map, vMapUv).a;${LEAF.replace('FADE_TEST', `1.0 - vPlant.z > ${NOISE}`)}`, { replace: true });
+    let f = patch(shader.fragmentShader, 'common', 'varying vec3 vPlant;\nvarying vec2 vCard;');
+    // small mip levels mix in the picture next door, so the empty rim is cut off
+    f = patch(f, 'alphamap_fragment', `if (max(vCard.x, vCard.y) > ${(1 - RIM / 2).toFixed(3)}) discard; diffuseColor.a = texture2D(map, vMapUv).a;${LEAF.replace('FADE_TEST', `1.0 - vPlant.z > ${NOISE}`)}`, { replace: true });
     shader.fragmentShader = dull(patch(f, 'normal_fragment_begin', NORMAL, { replace: true }));
   };
   return material;
@@ -147,7 +153,7 @@ function takePictures(renderer, geometries, textures) {
     });
     const half = Math.max(-box.min.x, box.max.x);
     const height = box.max.y;
-    const pad = 1 + 6 / size;
+    const pad = 1 / (1 - RIM);
     Object.assign(camera, { left: -half * pad, right: half * pad, bottom: 0, top: height * pad, near: 0.1, far: 100 });
     camera.position.z = 50;
     camera.updateProjectionMatrix();
@@ -242,23 +248,24 @@ export function createFoliage({ scene, renderer, textures }) {
     }
   }
 
-  // A mesh of flat cards for a list of { name, x, y, z, width, height, tint, near }. `near` keeps it away while its model shows.
-  function flat(list) {
+  // A mesh of flat cards for a list of { name, x, y, z, width, height, tint, slope, near }. `near` keeps it away while its model shows.
+  function* flat(list) {
     const place = new Float32Array(list.length * 4);
     const rect = new Float32Array(list.length * 4);
     const shape = new Float32Array(list.length * 4);
     const box = new THREE.Box3();
     const p = new THREE.Vector3();
-    list.forEach(({ name, x, y, z, width, height, tint, near }, i) => {
+    for (const [i, { name, x, y, z, width, height, tint, slope = FLAT, near }] of list.entries()) {
+      if (i % 400 === 399) yield;
       const picture = pictures[name];
       const [u, w, du, dw] = picture.rect;
       const mirror = i % 2 === 1;
       place.set([x, y, z, picture.width * width], i * 4);
       rect.set([mirror ? u + du : u, w, mirror ? -du : du, dw], i * 4);
-      shape.set([picture.height * height, tint, near ? PLANTS[name].reach : 0, 0], i * 4);
+      shape.set([picture.height * height, tint, near ? PLANTS[name].reach : 0, slope], i * 4);
       box.expandByPoint(p.set(x, y, z));
       box.expandByPoint(p.set(x, y + picture.height * height, z));
-    });
+    }
     const geometry = instanced(card, { iPlace: place, iRect: rect, iShape: shape }, list.length);
     geometry.boundingSphere = list.length ? box.getBoundingSphere(new THREE.Sphere()) : new THREE.Sphere();
     geometry.boundingSphere.radius += 8;

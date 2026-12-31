@@ -12,12 +12,15 @@ const POLE = { layer: 'bamboo', tint: 0xe0c090 };
 function plinth(m, f, layer = 'concrete') {
   m.box(f.w, f.floor - f.low + 0.6, f.d, { y: f.low - f.floor - 0.6, layer, skip: 'Y' });
 }
+const apronLength = (f) => f.front - (f.ditch ? 5.02 : 5.65);
+const onApron = (f, out) => ((f.road - f.floor) * out) / apronLength(f); // its height `out` metres from the front
 // A concrete strip from the shoulder to the door.
 function apron(m, f, width) {
-  const long = f.front - 5.75;
+  const long = apronLength(f);
   const drop = f.floor - f.road;
   if (long < 0.5) return;
-  m.box(width, 0.3, Math.hypot(long, drop), { z: f.d / 2 + long / 2, y: -drop / 2 - 0.13, rx: Math.atan2(drop, long), middle: true, layer: 'concrete', shade: 0.85, skip: 'Y' });
+  const thick = f.ditch ? 0.3 : Math.max(0.3, f.floor - f.low + 0.3); // a slab over the drain, else solid to the ground
+  m.box(width, thick, Math.hypot(long, drop), { z: f.d / 2 + long / 2, y: 0.02 - drop / 2 - thick / 2, rx: Math.atan2(drop, long), middle: true, layer: 'concrete', shade: 0.85, skip: 'Y' });
 }
 function legs(m, f, xs, zs, thick, style) {
   for (const x of xs) for (const z of zs) m.box(thick, f.floor - f.low + 0.7, thick, { x, z, y: f.low - f.floor - 0.7, skip: 'yY', ...style });
@@ -148,7 +151,7 @@ const MAKERS = {
     board(signs, PICTURE.shop(f.sign), 0, ty + 0.03, tz, 3, 1.5);
     bench(m, -w * 0.25, f.d / 2 + 0.1, 1.5);
     m.box(0.9, 0.75, 0.55, { x: w * 0.3, z: f.d / 2 - 0.3, tint: rnd.pick([0xc8102e, 0x2a62c9, 0xeceae2]), rough: 0.35 }); // ice chest
-    if (rnd.chance(0.6)) motorcycle(m, w / 2 + 1, f.road - f.floor + 0.05, f.d / 2 + 0.3, 0.3, rnd.pick(BIKE_PAINT));
+    if (rnd.chance(0.6)) motorcycle(m, w / 2 + 1, m.ground(w / 2 + 1, f.d / 2 + 0.3), f.d / 2 + 0.3, 0.3, rnd.pick(BIKE_PAINT));
   },
 
   cottage(m, signs, f, rnd) {
@@ -169,7 +172,7 @@ const MAKERS = {
   },
 
   // Open bamboo-and-thatch deck built out over the drop, with a row of motorcycles in front.
-  cafe(m, signs, f, rnd) {
+  *cafe(m, signs, f, rnd) {
     const [w, d] = [f.w, f.d];
     const xs = [-0.5, -0.17, 0.17, 0.5].map((k) => k * (w - 0.4));
     legs(m, f, xs, [-d / 2 + 0.2, 0, d / 2 - 0.2], 0.28, { layer: 'concrete' });
@@ -177,6 +180,7 @@ const MAKERS = {
     m.box(w, 0.3, 0.12, { y: -0.45, z: -d / 2 + 0.1, ...WOOD, shade: 0.7 });
     for (const x of xs) for (const z of [-d / 2 + 0.2, d / 2 - 0.2]) m.tube([[x, 0, z], [x, z < 0 ? 2.75 : 2.6, z]], 0.075, 6, POLE);
     gable(m, w, d - 0.4, { y: 2.7, rise: 1.9, layer: 'nipa', tint: 0xc9a87c });
+    yield;
     // rail at the back and sides
     const rail = (a, b) => {
       for (const y of [0.45, 0.95]) m.tube([[a[0], y, a[1]], [b[0], y, b[1]]], 0.04, 5, POLE);
@@ -187,6 +191,7 @@ const MAKERS = {
     rail([-hx, -hz], [hx, -hz]);
     rail([-hx, -hz], [-hx, hz * 0.6]);
     rail([hx, -hz], [hx, hz * 0.6]);
+    yield;
     // kitchen counter at one end, tables along the view
     m.box(2.4, 1.05, 0.5, { x: -w / 2 + 1.7, z: 0.6, layer: 'sawali' });
     m.box(2.6, 0.06, 0.65, { x: -w / 2 + 1.7, z: 0.6, y: 1.05, ...WOOD });
@@ -200,14 +205,17 @@ const MAKERS = {
         for (const side of [-1, 1]) bench(m, x, z + side * 0.75, 1.3);
       }
     }
+    yield;
     // sign board on posts, facing the road
     for (const x of [-1.75, 1.75]) m.tube([[x, -0.4, d / 2 + 0.25], [x, 4.3, d / 2 + 0.25]], 0.06, 5, POLE);
     m.box(3.9, 1.95, 0.06, { y: 2.62, z: d / 2 + 0.3, ...WOOD, shade: 0.6 });
     board(signs, PICTURE.cafe(f.sign), 0, 2.66, d / 2 + 0.34, 3.8, 1.87);
-    const y = f.road - f.floor;
     apron(m, f, w);
     const count = 4 + Math.floor(rnd() * 3);
-    for (let i = 0; i < count; i++) motorcycle(m, -w / 2 + 1.3 + i * 1.15, y * 0.55 + 0.1, d / 2 + 1.45, 0.35 + rnd.range(-0.08, 0.08), rnd.pick(BIKE_PAINT));
+    for (let i = 0; i < count; i++) {
+      yield;
+      motorcycle(m, -w / 2 + 1.3 + i * 1.15, onApron(f, 1.45) + 0.03, d / 2 + 1.45, 0.35 + rnd.range(-0.08, 0.08), rnd.pick(BIKE_PAINT));
+    }
     // bunting under the eaves
     bunting(m, [-w / 2, 2.35, d / 2 + 0.2], [w / 2, 2.35, d / 2 + 0.2], 0.25, rnd);
   },
@@ -280,9 +288,11 @@ export function bunting(m, a, b, sag, rnd) {
   }
 }
 
-export function raise(m, signs, f, rnd) {
+export function* raise(m, signs, f, rnd, groundHeight) {
   for (const target of [m, signs]) target.origin(f.x, f.floor, f.z, f.yaw);
   // Lets a maker shift its own origin inside the building.
   m.origin2 = (x, y, z) => m.origin(f.x + Math.cos(f.yaw) * x + Math.sin(f.yaw) * z, f.floor + y, f.z - Math.sin(f.yaw) * x + Math.cos(f.yaw) * z, f.yaw);
-  MAKERS[f.kind](m, signs, f, rnd);
+  // The ground's height in the building's own space.
+  m.ground = (x, z) => groundHeight(f.x + Math.cos(f.yaw) * x + Math.sin(f.yaw) * z, f.z - Math.sin(f.yaw) * x + Math.cos(f.yaw) * z) - f.floor;
+  yield* MAKERS[f.kind](m, signs, f, rnd) ?? []; // only the big ones pause
 }

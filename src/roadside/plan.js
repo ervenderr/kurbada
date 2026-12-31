@@ -1,9 +1,11 @@
 // Decides once, for the whole road, where the built things stand. Pure numbers: no drawing, same result every time.
-import { BARRIER, CLEAR, KM_START, POLE, SIGHT, VILLAGES } from './config.js';
+import { BARRIER, CLEAR, DITCH, KM_START, POLE, SIGHT, VILLAGES } from './config.js';
 import { random } from './random.js';
 
 const STEP = 5; // metres between looks at the ground
 const SIDES = [1, -1];
+
+const drained = (route, s, side) => route.place(s, side * 5.05).y - route.place(s, side * 5.6).y > 0.06;
 
 // How a side of the road lies every STEP metres: `fall` is how far the ground drops 25 m out (negative when it rises).
 function survey(route) {
@@ -19,7 +21,7 @@ function survey(route) {
         return route.groundHeight(q.x, q.z) - p.y;
       };
       // Positive when this side is the outside of the bend: a road curving left has its outside on the right.
-      row.sides[side] = { near: -height(11), fall: -height(25), far: -height(45), outside: p.curvature * side };
+      row.sides[side] = { near: -height(11), fall: -height(25), far: -height(45), outside: p.curvature * side, ditch: drained(route, s, side) };
     }
     rows.push(row);
   }
@@ -81,7 +83,7 @@ export function createPlan(route) {
     }
     const floor = Math.max(high, road - 0.6) + 0.12;
     if (floor - road > rise || floor - low > drop) return null;
-    const feature = { kind, s, side, x, z, yaw, floor, low, road, w, d, front, seed: seed + Math.round(s), ...more };
+    const feature = { kind, s, side, x, z, yaw, floor, low, road, ditch: at(s).sides[side].ditch, w, d, front, seed: seed + Math.round(s), ...more };
     features.push(feature);
     solids.push({ x, z, r: r * 0.9 });
     // the yard between the building and the road
@@ -152,10 +154,13 @@ export function createPlan(route) {
   const barriers = SIDES.flatMap((side) => {
     const needs = ({ sides: { [side]: here } }) => here.fall > BARRIER.sheer || (here.fall > BARRIER.fall && here.outside > BARRIER.bend);
     const holes = features.filter((f) => f.side === side && f.front < 14).map((f) => [f.s - f.w / 2 - 3, f.s + f.w / 2 + 3]);
-    return subtract(stretches(rows, needs, BARRIER), holes, BARRIER.shortest).map(({ from, to }) => {
-      let bend = 0;
-      for (let s = from; s <= to; s += STEP) bend = Math.max(bend, at(s).sides[side].outside);
-      return { from: Math.max(0, from), to: Math.min(route.length, to), side, kind: bend > 1 / 48 ? 'concrete' : 'rail' };
+    return subtract(stretches(rows, needs, BARRIER), holes, BARRIER.shortest).flatMap(({ from, to }) => {
+      // concrete round the tight bends, steel in between
+      const bends = stretches(rows.filter(({ s }) => s >= from && s <= to), (row) => row.sides[side].outside > BARRIER.tight, { join: 45, shortest: 0 })
+        .map((b) => ({ from: b.from - BARRIER.lead, to: b.to + BARRIER.lead, kind: 'concrete' }))
+        .map((b) => ({ ...b, from: b.from - from < 12 ? from : b.from, to: to - b.to < 12 ? to : b.to })); // no stubs of steel
+      const steel = subtract([{ from, to, kind: 'rail' }], bends.map((b) => [b.from, b.to]), 0);
+      return [...bends, ...steel].filter((b) => b.to - b.from > 1).map((b) => ({ ...b, to: Math.min(route.length, b.to), side, offset: side * (BARRIER.offset - BARRIER.face[b.kind]) }));
     });
   }).sort((a, b) => a.from - b.from);
 
@@ -163,6 +168,7 @@ export function createPlan(route) {
   const posts = [];
   function post(kind, s, side, offset, looks, more = {}) {
     if (s < 2 || s > route.length - 2) return;
+    if (drained(route, s, side)) offset = Math.max(offset, DITCH + 0.35);
     route.place(s, side * offset, p);
     const { x, z } = p;
     const nearest = route.project(x, z, undefined, 60);
@@ -170,6 +176,17 @@ export function createPlan(route) {
     if (!free(x, z, 0.3)) return;
     const behind = barriers.some((b) => b.side === side && s > b.from - 6 && s < b.to + 6); // looks over the rail in front of it
     posts.push({ kind, s, side, offset, x, z, yaw: p.yaw + looks, lift: behind ? 0.6 : 0, ...more });
+  }
+  // Banners span two poles, so they need nearly level ground: tried a little further out of the village each time.
+  function tarp(s, side, looks, sign) {
+    for (let k = 0; k < 8; k++) {
+      const t = s - side * k * 6;
+      const y = [6.4, 8.3, 10.2].map((d) => route.groundHeight(route.place(t, side * d, p).x, p.z));
+      if (Math.max(...y) - Math.min(...y) > 1.1) continue;
+      const before = posts.length;
+      post('tarp', t, side, 8.3, looks, { sign });
+      if (posts.length > before) return;
+    }
   }
   const BACK = Math.PI; // facing riders going towards the finish
   const bends = [];
@@ -196,8 +213,8 @@ export function createPlan(route) {
   }
   for (const v of villages) {
     post('warning', v.from - 45, 1, 6.1, BACK, { sign: 'children' });
-    post('tarp', v.from - 22, 1, 7, BACK, { sign: villages.indexOf(v) });
-    post('tarp', v.to + 16, -1, 7, 0, { sign: villages.indexOf(v) + 5 });
+    tarp(v.from - 22, 1, BACK, villages.indexOf(v));
+    tarp(v.to + 16, -1, 0, villages.indexOf(v) + 5);
   }
   for (let km = 1; km * 1000 < route.length; km++) post('km', km * 1000, 1, 5.75, BACK / 2 + BACK / 4, { number: KM_START + km - 1, index: km - 1 });
   for (const o of posts) solids.push({ x: o.x, z: o.z, r: 0.4 });
