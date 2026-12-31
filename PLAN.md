@@ -39,6 +39,7 @@ OpenStreetMap has only 639 buildings in the wider area, 4 fuel stops or restaura
 | 9 | Streaming | Full 10 km ride: no hitch over 50 ms, and memory flat after the first 2 km |
 | 10 | Errors | None in the console over the full ride |
 | 11 | Look | Five fixed viewpoints, each scored 7/10 or more by an agent that built none of it: road, plants, cockpit, light, "reads as a Philippine mountain road" |
+| 12 | Real bikes | Honda Click125, Suzuki Raider R150 Fi and Kawasaki Dominar 400: published specs matched, each recognisable without its label (7/10 or more), engine sound measured against the real engine's firing rate and character. Added 2026-12-31 at your request |
 
 Check 11 is an opinion. You make the final call on look and riding feel.
 
@@ -81,7 +82,7 @@ Checkers never fix. Builders never grade their own work.
 4. I merge and rerun **all** checks, not only the failed ones.
 5. Repeat.
 
-**It stops when** all 11 pass twice in a row, **or** after 6 rounds, **or** when the same check fails 3 rounds running with no improvement. In the last two cases you get the honest list of what still fails. No agent may loosen a pass mark or delete a test.
+**It stops when** all 12 pass twice in a row, **or** after 6 rounds, **or** when the same check fails 3 rounds running with no improvement. In the last two cases you get the honest list of what still fails. No agent may loosen a pass mark or delete a test.
 
 ## Order
 
