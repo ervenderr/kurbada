@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import * as THREE from 'three';
 import { create as createBike } from '../src/bike/index.js';
 import { CHUNK } from '../src/config.js';
 import { raise } from '../src/roadside/buildings.js';
@@ -116,6 +117,24 @@ test('the folds of a rail throw no shadow on each other', () => {
   };
   assert.ok(face(userData.casting, index.count) < BARRIER.offset - 0.07);
   assert.ok(face(0, userData.casting) > BARRIER.offset);
+});
+
+test('rails and walls show their outer face, not their inside', () => {
+  const [a, b, c, n] = Array.from({ length: 4 }, () => new THREE.Vector3());
+  for (const kind of ['concrete', 'steel']) for (const side of [1, -1]) {
+    const rail = plan.barriers.find((o) => o.side === side && (o.kind === 'concrete') === (kind === 'concrete'));
+    assert.ok(rail, `no ${kind} rail on side ${side}`);
+    const solid = createMesher();
+    run(barrier(solid, route, { ...rail, to: rail.from + 3 }));
+    const { index, attributes: { position, normal } } = run(solid.done());
+    for (let i = 0; i < index.count; i += 3) {
+      [a, b, c].forEach((v, k) => v.fromBufferAttribute(position, index.getX(i + k)));
+      n.fromBufferAttribute(normal, index.getX(i));
+      const face = b.sub(a).cross(c.sub(a));
+      if (face.length() < 1e-6) continue; // the crease between two folds has no area
+      assert.ok(face.dot(n) > 0, `${kind} rail, side ${side}, face ${i / 3}`);
+    }
+  }
 });
 
 test('every corner of every building is clear of the road', () => {

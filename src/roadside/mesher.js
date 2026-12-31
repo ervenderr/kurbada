@@ -140,7 +140,7 @@ export function createMesher() {
         if (i) length += Math.hypot(row[0][0] - rows[i - 1][0][0], row[0][2] - rows[i - 1][0][2]);
         const start = position.length / 3;
         for (const [x, y, z, nx, ny, nz, across] of row) vertex(x, y, z, nx, ny, nz, length / s.metres, across / s.metres, s, base);
-        if (before >= 0) for (let k = 0; k < row.length - 1; k++) faces.push(before + k, start + k, before + k + 1, start + k, start + k + 1, before + k + 1);
+        if (before >= 0) for (let k = 0; k < row.length - 1; k++) faces.push(before + k, before + k + 1, start + k, start + k, before + k + 1, start + k + 1);
         before = start;
       });
       return m;
