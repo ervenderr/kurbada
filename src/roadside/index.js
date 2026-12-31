@@ -1,4 +1,117 @@
-// SKELETON, to be replaced by its builder.
-export function create() {
-  return {};
+// Everything that stands beside the road. plan.js decides where, scatter.js plants, the rest draws.
+import * as THREE from 'three';
+import { KM_START } from './config.js';
+import { bunting, raise } from './buildings.js';
+import { createFoliage, loadLeaves } from './foliage.js';
+import { barrier, pole, post, wires } from './furniture.js';
+import { hillForest } from './hills.js';
+import { createMesher, loadSurfaces } from './mesher.js';
+import { createPlan } from './plan.js';
+import { PLANTS } from './plants.js';
+import { random } from './random.js';
+import { scatter } from './scatter.js';
+import { drawSigns } from './signs.js';
+
+// Shapes for the built things of one chunk. Yields between them. Also used by the tests.
+export function* construct(route, plan, { index, from, to }) {
+  const solid = createMesher();
+  const signs = createMesher();
+  const lines = [];
+  const inside = (s) => s >= from && s < to;
+  for (const b of plan.barriers) {
+    if (b.to <= from || b.from >= to) continue;
+    yield* barrier(solid, route, { ...b, from: Math.max(from, b.from), to: Math.min(to, b.to), first: inside(b.from), last: b.to > from && b.to <= to });
+    yield;
+  }
+  for (const o of plan.posts) {
+    if (!inside(o.s)) continue;
+    post(solid, signs, o, route.groundHeight(o.x, o.z));
+    yield;
+  }
+  for (const [i, o] of plan.poles.entries()) {
+    if (!inside(o.s)) continue;
+    pole(solid, o, i);
+    if (plan.poles[i + 1]) wires(o, plan.poles[i + 1], lines);
+    yield;
+  }
+  for (const f of plan.features) {
+    if (!inside(f.s)) continue;
+    raise(solid, signs, f, random(f.seed * 31 + 5));
+    yield;
+  }
+  // Fiesta flags across the village street, well above any truck.
+  for (const v of plan.villages) {
+    for (let s = v.from + 40; s < v.to - 20; s += 34) {
+      if (!inside(s)) continue;
+      const [a, b] = [-6.4, 6.4].map((d) => route.place(s + d, d, {}));
+      solid.origin(0, 0, 0);
+      bunting(solid, [a.x, a.y + 6.3, a.z], [b.x, b.y + 6.3, b.z], 0.55, random(index + s));
+      for (const e of [a, b]) solid.tube([[e.x, e.y - 0.6, e.z], [e.x, e.y + 6.35, e.z]], 0.045, 5, { layer: 'bamboo' });
+      yield;
+    }
+  }
+  return { solid, signs, lines };
+}
+
+export async function create(ctx) {
+  const { route, scene, streamer, renderer } = ctx;
+  const plan = createPlan(route);
+  ctx.roadside = { barriers: plan.barriers.map(({ from, to, side }) => ({ from, to, side })) };
+  if (ctx.headless) return {};
+
+  const [textures, solidMaterial] = await Promise.all([loadLeaves(ctx.loading), loadSurfaces(ctx.loading)]);
+  const signMaterial = new THREE.MeshStandardMaterial({ map: drawSigns(KM_START), roughness: 0.55, metalness: 0 });
+  const wireMaterial = new THREE.LineBasicMaterial({ color: 0x15171a });
+  const foliage = createFoliage({ scene, renderer, textures });
+  for (const tile of hillForest(route)) scene.add(Object.assign(foliage.flat(tile), { name: 'hills' }));
+
+  streamer.add({
+    name: 'roadside',
+    *build(chunk) {
+      const object = new THREE.Group();
+      const made = [];
+      const add = (geometry, material, Kind = THREE.Mesh) => {
+        const mesh = new Kind(geometry, material);
+        mesh.receiveShadow = true;
+        made.push(geometry);
+        object.add(mesh);
+        return mesh;
+      };
+      const garden = yield* scatter(route, plan, chunk);
+      const seen = new Map();
+      const distant = garden.list.filter(({ name }) => {
+        const { far = 1 } = PLANTS[name];
+        const n = (seen.get(name) ?? -1) + 1;
+        seen.set(name, n);
+        return far && n % far === 0;
+      }).map((o) => {
+        const wide = (PLANTS[o.name].far ?? 1) > 1 ? 1.7 : 1; // one card for a few tufts
+        return { ...o, width: o.scale * wide, height: o.high * (wide > 1 ? 1.1 : 1), near: true };
+      });
+      yield;
+      const cards = foliage.flat(distant);
+      made.push(cards.geometry);
+      object.add(cards);
+      yield;
+      const { solid, signs, lines } = yield* construct(route, plan, chunk);
+      const built = solid.empty ? null : add(solid.done(), solidMaterial);
+      yield;
+      if (!signs.empty) add(signs.done(), signMaterial);
+      if (lines.length) add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)), wireMaterial, THREE.LineSegments);
+      foliage.plant(garden);
+      return {
+        object,
+        setNear(on) { if (built) built.castShadow = on; },
+        dispose() {
+          foliage.remove(garden);
+          for (const geometry of made) geometry.dispose();
+        },
+      };
+    },
+  });
+  return {
+    update(dt) {
+      foliage.update(dt, ctx.bike?.view.position ?? ctx.camera.position);
+    },
+  };
 }
