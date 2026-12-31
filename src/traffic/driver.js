@@ -13,6 +13,9 @@ const passSpeed = (k) => (k.passes === 'any' ? 7 : 9); // m/s quicker than whoev
 export function createDriver({ guide, roadEdge, random, say }) {
   const edgeOf = (v) => roadEdge - TRAFFIC.edge - v.wide;
 
+  // Where in its lane it rides: long vehicles stay further in on bends.
+  const ownLat = (v) => Math.min(Math.max(v.cruise, v.wide + LANE_LEFT + 0.05), edgeOf(v));
+
   // Speed wanted here on an empty road.
   const freeSpeed = (v) => Math.min(guide.bendSpeed(v.kind, v.s, v.dir), v.want * (v.pass ? 1.15 : 1) * guide.slopeFactor(v.kind, v.s, v.dir));
 
@@ -22,6 +25,16 @@ export function createDriver({ guide, roadEdge, random, say }) {
     const wish = k.gap + Math.max(0, v.speed * k.headway + (v.speed * closing) / (2 * Math.sqrt(k.accel * k.brake)));
     const a = k.accel * (1 - (wish / Math.max(gap, 0.1)) ** 2);
     return closing < 0 && gap > k.gap * 0.5 ? Math.max(a, -k.brake * 0.6) : a; // it is already pulling away
+  }
+
+  // Someone coming at us goes round a standing vehicle and there is no room for both: how far to where we stop so that he
+  // can finish. Null when that does not apply or it is too late to stop there.
+  function roomFor(o, v, k) {
+    if (!o.pass || o.pass.wait || Math.abs(o.pass.over.vel) > 0.5 || v.pass) return null;
+    if (o.pass.lat * o.dir * v.dir + o.slim + v.slim + 0.4 < edgeOf(v)) return null;
+    const { over } = o.pass;
+    const gap = (over.s - v.s) * v.dir - over.half.z - 2 * o.half.z - 6 - v.half.z;
+    return gap > v.speed ** 2 / (3 * k.brake) ? gap : null;
   }
 
   // Looks ahead: sets v.lead to what holds this driver up, v.meet to someone coming head on, and returns the acceleration.
@@ -36,24 +49,34 @@ export function createDriver({ guide, roadEdge, random, say }) {
     if (v.hold) acc = v.speed > 0.05 ? -k.brake : 0;
     v.lead = null;
     v.meet = null;
+    v.yields = null;
     let held = Infinity;
     const lo = Math.min(v.lat, v.goal) - v.wide - 0.15;
     const hi = Math.max(v.lat, v.goal) + v.wide + 0.15;
+    // Whoever stands in our lane is still to be met while we give way to him, or we would steer back at him at once.
+    const meetLo = v.pass ? lo : Math.min(lo, ownLat(v) - v.wide - 0.4);
     for (const o of others) {
       if (o === v) continue;
       const dx = (o.s - v.s) * v.dir;
       if (dx <= 0 || dx > 170) continue;
       const lat = o.offset * v.dir;
-      if (lat + o.wide < lo || lat - o.wide > hi) continue;
+      const vel = o.vel * v.dir;
+      const coming = vel < -0.5 || (o.dir !== v.dir && o !== others.player);
+      if (lat - o.wide > hi || lat + o.wide < (coming ? meetLo : lo)) continue;
+      if (coming && (!v.meet || dx < v.meet.dx)) v.meet = { o, dx, lat };
+      const room = coming ? roomFor(o, v, k) : null;
+      if (room !== null) {
+        v.yields = o;
+        held = Math.min(held, follow(v, k, room + k.gap, 0));
+      }
+      if (lat + o.wide < lo) continue;
       const gap = dx - v.half.z - o.half.z;
       if (gap < 0 && Math.abs(lat - v.lat) > v.wide + o.wide) continue; // beside, not in front
-      const vel = o.vel * v.dir;
       const a = follow(v, k, gap, vel);
       if (a < held) {
         held = a;
-        if (vel > -0.5 && (o.dir === v.dir || o === others.player)) v.lead = o;
+        if (!coming) v.lead = o;
       }
-      if ((vel < -0.5 || (o.dir !== v.dir && o !== others.player)) && (!v.meet || dx < v.meet.dx)) v.meet = { o, dx, lat };
     }
     if (v.stop && !v.stop.left) {
       const togo = (v.stop.s - v.s) * v.dir;
@@ -69,6 +92,7 @@ export function createDriver({ guide, roadEdge, random, say }) {
       if (o.dir === v.dir && !(o === others.player && o.vel * v.dir < -0.5)) continue;
       const dx = (o.s - v.s) * v.dir;
       if (dx < -o.half.z - v.half.z) continue;
+      if (o.yields === v && dx - v.half.z - o.half.z > distance) continue;
       const seen = Math.max(o.offset * v.dir, (o.goal ?? o.lat) * o.dir * v.dir) + o.wide;
       if (!o.pass && lat - v.wide - (o === others.player ? 0.5 : 0.25) > seen) continue;
       if (dx - v.half.z - o.half.z < distance + Math.max(6, Math.abs(o.vel) + 2) * time * 1.1 * trust + margin * trust) return false;
@@ -76,9 +100,26 @@ export function createDriver({ guide, roadEdge, random, say }) {
     return true;
   }
 
+  // Somebody beside or just ahead is in the way of moving sideways to lane position `to`.
+  function blocked(v, others, to) {
+    const side = Math.sign(to - v.lat);
+    return others.some((o) => {
+      if (o === v) return false;
+      const dx = (o.s - v.s) * v.dir;
+      const vel = o.vel * v.dir;
+      const near = v.half.z + o.half.z + (dx > 0 ? 0.8 + Math.max(0, v.speed - vel) * 0.6 : 1 + Math.max(0, vel - v.speed) * 1.3);
+      if (Math.abs(dx) > near) return false;
+      const lat = o.offset * v.dir;
+      const touch = v.wide + o.wide + (o === others.player ? 0.5 : 0.2);
+      if (side * (lat - v.lat) <= 0 || side * (lat - to) >= touch) return false;
+      return side * (lat - v.lat) < touch + Math.abs(v.latSpeed) * 0.35;
+    });
+  }
+
   // Can v go past `lead` at lane position `lat`? Returns the manoeuvre or null.
   function attempt(v, k, others, lead, lat) {
     if (lat < TOO_FAR_LEFT || lat > edgeOf(v)) return null;
+    if (v.speed < 0.5 && blocked(v, others, lat)) return null; // too close behind to get out on that side
     const filters = k.passes === 'any';
     const vel = lead.vel * v.dir;
     const top = Math.min(guide.bendSpeed(v.kind, v.s, v.dir), guide.bendSpeed(v.kind, v.s + v.dir * 25, v.dir), v.want * 1.15 * guide.slopeFactor(v.kind, v.s, v.dir), vel + passSpeed(k));
@@ -122,8 +163,9 @@ export function createDriver({ guide, roadEdge, random, say }) {
   function planPass(v, k, others, lead) {
     const vel = lead.vel * v.dir;
     if (k.passes === 'slow' && vel > SLOW) return null;
+    if (lead.yields) return null; // he waits for someone who needs the road
     const room = (k.passes === 'any' ? 0.4 : 0.55) + (lead === others.player ? PLAYER.room : 0);
-    const reach = lead.wide + v.wide + room;
+    const reach = lead.wide + v.slim + room;
     const at = lead.offset * v.dir;
     const left = attempt(v, k, others, lead, Math.min(at - reach, Math.max(v.cruise, v.lat)));
     if (left) return left;
@@ -170,7 +212,7 @@ export function createDriver({ guide, roadEdge, random, say }) {
       return undefined;
     }
     const room = (k.passes === 'any' ? 0.4 : 0.55) + (over === others.player ? PLAYER.room : 0);
-    if (dx > -over.half.z) pass.lat = Math.min(edgeOf(v), over.offset * v.dir - pass.side * (over.wide + v.wide + room));
+    if (dx > -over.half.z) pass.lat = Math.min(edgeOf(v), over.offset * v.dir - pass.side * (over.wide + v.slim + room));
     const gain = Math.max(1, Math.max(v.speed, freeSpeed(v)) - vel);
     const need = dx + over.half.z + v.half.z + 4;
     const time = need / gain;
@@ -249,8 +291,7 @@ export function createDriver({ guide, roadEdge, random, say }) {
         }
       } else v.held = Math.min(0, v.held + THINK);
     }
-    const own = Math.max(v.cruise, v.wide + LANE_LEFT + 0.05); // long vehicles stay further in on bends
-    v.goal = v.pass ? v.pass.lat : v.stop && !v.stop.left ? edgeOf(v) : Math.min(own, edgeOf(v));
+    v.goal = v.pass ? v.pass.lat : v.stop && !v.stop.left ? edgeOf(v) : ownLat(v);
     // Someone is coming at us on our side: give way towards the shoulder.
     v.evading = !v.pass && v.meet && v.meet.dx < 25 + (v.speed + Math.abs(v.meet.o.vel)) * 4;
     if (v.evading) v.goal = Math.max(v.goal, Math.min(edgeOf(v), v.meet.lat + v.meet.o.wide + v.wide + 0.4));
@@ -265,23 +306,7 @@ export function createDriver({ guide, roadEdge, random, say }) {
     const room = roadEdge - v.lat - v.half.x - (v.half.z ** 2 * Math.abs(v.curve)) / 2;
     if (room < v.half.z * 0.5) cap = Math.min(cap, Math.max(0.1, (Math.max(v.speed, 1.5) * room) / v.half.z));
     let wish = clamp((v.goal - v.lat) * 1.2, -cap, cap);
-    const side = Math.sign(wish);
-    if (Math.abs(v.goal - v.lat) > 0.02) {
-      for (const o of others) {
-        if (o === v) continue;
-        const dx = (o.s - v.s) * v.dir;
-        const vel = o.vel * v.dir;
-        const near = v.half.z + o.half.z + (dx > 0 ? 0.8 + Math.max(0, v.speed - vel) * 0.6 : 1 + Math.max(0, vel - v.speed) * 1.3);
-        if (Math.abs(dx) > near) continue;
-        const lat = o.offset * v.dir;
-        const touch = v.wide + o.wide + (o === others.player ? 0.5 : 0.2);
-        if (side * (lat - v.lat) <= 0 || side * (lat - v.goal) >= touch) continue;
-        if (side * (lat - v.lat) < touch + Math.abs(v.latSpeed) * 0.35) {
-          wish = 0;
-          break;
-        }
-      }
-    }
+    if (Math.abs(v.goal - v.lat) > 0.02 && blocked(v, others, v.goal)) wish = 0;
     const change = (wish ? (light ? 3.2 : 1.8) : 7) * dt;
     v.latSpeed += clamp(wish - v.latSpeed, -change, change);
   }

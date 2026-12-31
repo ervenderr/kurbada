@@ -18,7 +18,7 @@ export const KINDS = {
 };
 
 export const TRAFFIC = {
-  count: 36, // so that there are still 30 while the next ones wait for a hidden place
+  count: 39, // so that there are still 30 while the next ones wait for a hidden place
   capacity: 46, // a riding group may go over `count`
   ahead: 900, // of the player, along the road
   behind: 300,

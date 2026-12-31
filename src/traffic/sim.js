@@ -54,15 +54,16 @@ export function createSim({ route, random, horn = () => {} }) {
     v.pitch = Math.atan((front - back) / (2 * reach));
     v.yaw = from.yaw + (v.dir < 0 ? Math.PI : 0) - v.turn;
     v.curve = from.curvature * v.dir;
-    v.wide = v.half.x + (v.half.z ** 2 * Math.abs(v.curve)) / 2 + v.half.z * Math.abs(Math.sin(v.turn)) * 0.8;
+    v.slim = v.half.x + (v.half.z ** 2 * Math.abs(v.curve)) / 2; // room it takes going straight on
+    v.wide = v.slim + v.half.z * Math.abs(Math.sin(v.turn)) * 0.8;
   }
 
   function make({ kind, model = weighted(KINDS[kind].models), s, dir, want = span(KINDS[kind].speed), lane = span(KINDS[kind].lane) }) {
     const k = KINDS[kind];
     const v = {
       id: nextId++, kind, model, s, dir, want, cruise: lane, lat: lane, goal: lane, latSpeed: 0, turn: 0, speed: 0, vel: 0, offset: 0, accel: 0,
-      half: VEHICLES[model].half, wide: VEHICLES[model].half.x, position: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0, lean: 0, curve: 0, wheel: random() * 6, still: 0,
-      lead: null, meet: null, pass: null, stop: null, hold: false, evading: false, gone: false, tight: false, held: 0, quiet: 0, think: random() * 0.12, span,
+      half: VEHICLES[model].half, wide: VEHICLES[model].half.x, slim: VEHICLES[model].half.x, position: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0, lean: 0, curve: 0, wheel: random() * 6, still: 0,
+      lead: null, meet: null, yields: null, pass: null, stop: null, hold: false, evading: false, gone: false, tight: false, held: 0, quiet: 0, think: random() * 0.12, span,
       nextStop: k.stops ? s + dir * span(k.stops[0]) : 0,
       paint: choose(PAINTS[kind] ?? PAINTS.car), cloth: choose(CLOTHES), lights: [0, 0, 0], level: 2,
       before: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, lean: 0, wheel: 0 }, view: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, lean: 0 },

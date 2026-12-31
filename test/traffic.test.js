@@ -222,3 +222,47 @@ test('nobody vanishes in view at either end of the road, and it stays busy up to
     assert.ok(least >= 30, `down to ${least} vehicles`);
   }
 });
+
+// A player standing still at `s`, and only the vehicles the test puts there.
+function standing(s, offset = 1.75) {
+  const sim = createSim({ route, random: () => 0.5 });
+  const { x, y, z, yaw } = route.place(s, offset);
+  Object.assign(sim.player, { s, offset, lat: offset, goal: offset, yaw });
+  Object.assign(sim.player.position, { x, y, z });
+  const run = (seconds, mine) => {
+    for (let i = 0; i < seconds / STEP.dt; i++) {
+      for (const v of [...sim.list]) if (!mine.includes(v)) sim.clear(v.s, 0.01);
+      sim.step(STEP.dt);
+    }
+  };
+  return { sim, run };
+}
+
+test('a motorcycle right behind a stopped player goes round on the side it can reach', () => {
+  const { sim, run } = standing(4196);
+  const bike = sim.add({ kind: 'motorcycle', s: 4196 - 2.4, dir: 1, speed: 0, lane: 3.07, force: true });
+  bike.cruise = 2.45;
+  run(25, [bike]);
+  assert.ok(bike.s > 4200, `still ${(4196 - bike.s).toFixed(1)} m behind, at ${bike.lat.toFixed(2)}`);
+});
+
+test('oncoming traffic keeps flowing past a car that waits over the centre line', () => {
+  const { sim, run } = standing(3720);
+  const waiting = sim.add({ kind: 'sedan', s: 3714, dir: 1, speed: 0, lane: 1.75, force: true });
+  Object.assign(waiting, { hold: true, cruise: 0.3, lat: 0.3, goal: 0.3 });
+  waiting.pass = { over: sim.player, lat: 0.3, side: 1, trust: 1, abort: false, wait: true, since: 0 };
+  const coming = [0, 1, 2].map((i) => sim.add({ kind: ['jeepney', 'pickup', 'sedan'][i], s: 3760 + i * 25, dir: -1, speed: 5, force: true }));
+  run(25, [waiting, ...coming]);
+  assert.ok(coming.every((v) => v.s < 3700), `oncoming at ${coming.map((v) => (v.s - 3714).toFixed(0))} m from the car`);
+});
+
+test('oncoming drivers leave a bus the room to finish going round a stopped player', () => {
+  const { sim, run } = standing(1190);
+  const bus = sim.add({ kind: 'bus', s: 1184, dir: 1, speed: 1.5, lane: 1.8, force: true });
+  Object.assign(bus, { lat: -1.2, goal: -1.2, nextStop: 1e6 });
+  bus.pass = { over: sim.player, lat: -1.2, side: 1, trust: 0.25, abort: false, wait: false, since: 3, encroaches: true };
+  const coming = ['suv', 'motorcycle', 'motorcycle', 'truck'].map((kind, i) => sim.add({ kind, s: 1245 + i * 16, dir: -1, speed: 6, force: true }));
+  run(45, [bus, ...coming]);
+  assert.ok(bus.s > 1210, `the bus is still at ${(bus.s - 1190).toFixed(1)} m`);
+  assert.ok(coming.every((v) => v.s < 1180), `oncoming at ${coming.map((v) => (v.s - 1190).toFixed(0))} m`);
+});
