@@ -201,8 +201,11 @@ Surface surface;
     float drawing = floor(rand(id + 3.7) * 0.9999 * (concrete > 0.5 ? ${f(DAMAGE.concrete)} : ${f(DAMAGE.asphalt)})) + (concrete > 0.5 ? ${f(DAMAGE.asphalt)} : 0.0);
     vec2 turn = vec2(rand(id + 8.1) < 0.5 ? -1.0 : 1.0, rand(id + 5.3) < 0.5 ? -1.0 : 1.0);
     vec4 bend = texture2D(noiseMap, vec2(place / 43.0 + o / 31.0, place / 977.0 + o / 17.0)) - 0.5;
-    vec2 lanePos = vec2(off - ${f(LANE_MIDDLE)} + bend.b * 0.75 + bend.a * 0.09, along - (cell + 0.5) * ${f(DAMAGE.length)} + bend.g * 0.7) * turn;
-    vec2 perTile = turn / vec2(${f(DAMAGE.width)}, ${f(DAMAGE.length)});
+    // drawn shorter by a random amount and slid along by what that leaves free, so the spacing of the cracks differs too
+    float squeeze = mix(1.0, 1.9, rand(id + 14.3));
+    float slide = (rand(id + 15.7) - 0.5) * (1.0 - 1.0 / squeeze) * ${f(DAMAGE.length)};
+    vec2 lanePos = vec2(off - ${f(LANE_MIDDLE)} + bend.b * 0.75 + bend.a * 0.09, (along - (cell + 0.5) * ${f(DAMAGE.length)} - slide) * squeeze + bend.g * 0.7) * turn;
+    vec2 perTile = turn * vec2(1.0, squeeze) / vec2(${f(DAMAGE.width)}, ${f(DAMAGE.length)});
     vec2 damage = textureGrad(damageMap, vec3(lanePos / vec2(${f(DAMAGE.width)}, ${f(DAMAGE.length)}) + 0.5, drawing), vec2(dOff.x, ds.x) * perTile, vec2(dOff.y, ds.y) * perTile).rg;
     // some stretches are good, others bad
     float decay = clamp(texture2D(noiseMap, vec2(place / 1370.0, 0.31)).r * 0.75 + rand(id + 1.9) * 0.5, 0.0, 1.0);
