@@ -6,6 +6,7 @@ import { ROUTE } from '../src/config.js';
 
 const LINE_SMOOTH = 7; // metres; rounds the map's corners into bends without leaving the 3 m limit
 const HEIGHT_SMOOTH = 70; // metres; the height data includes treetops
+const LEAD = 500; // metres of real road drawn before the start and after the finish, so neither end is a cliff
 const LAT = (ROUTE.origin.lat * Math.PI) / 180;
 const PER_LAT = 111132.92 - 559.82 * Math.cos(2 * LAT) + 1.175 * Math.cos(4 * LAT);
 const PER_LON = 111412.84 * Math.cos(LAT) - 93.5 * Math.cos(3 * LAT);
@@ -84,14 +85,17 @@ export function limitGrade(heights, spacing, grade) {
 
 export function build(osm, grid, cells) {
   const { spacing, from, to, maxGrade } = ROUTE;
-  const MARGIN = 100; // smoothed with the ends still attached, then cut off
+  const MARGIN = LEAD + 100; // smoothed with the ends still attached, then cut off
   const raw = joinHighway(osm).map(project);
   const total = lengths(raw).at(-1);
   if (total < to + MARGIN) throw new Error(`The joined highway is only ${Math.round(total)} m long`);
   const source = resample(raw, 1, from - MARGIN, to + MARGIN);
   const xs = smooth(source.map((p) => p[0]), LINE_SMOOTH);
   const zs = smooth(source.map((p) => p[1]), LINE_SMOOTH);
-  const line = resample(xs.map((x, i) => [x, zs[i]]).slice(MARGIN, -MARGIN), spacing);
+  const all = xs.map((x, i) => [x, zs[i]]);
+  const before = resample(all.slice(MARGIN - LEAD, MARGIN + 1), spacing);
+  const after = resample(all.slice(-MARGIN - 1, LEAD - MARGIN), spacing);
+  const line = [...before.slice(0, -1), ...resample(all.slice(MARGIN, -MARGIN), spacing), ...after.slice(1)];
 
   const [west, north] = project(grid);
   const cell = { x: grid.step * PER_LON, z: grid.step * PER_LAT };
@@ -110,6 +114,7 @@ export function build(osm, grid, cells) {
   const heights = smooth(limitGrade(smoothed, spacing, maxGrade), 20 / spacing); // rounds the crests; cannot steepen
   return {
     sourceLength: to - from,
+    lead: { before: before.length - 1, after: after.length - 1 }, // points outside the ride
     source: source.slice(MARGIN, -MARGIN).filter((_, i) => i % 5 === 0).flat().map((v) => +v.toFixed(2)),
     points: line.flatMap(([x, z], i) => [+x.toFixed(3), +heights[i].toFixed(3), +z.toFixed(3)]),
     grid: { rows: grid.rows, cols: grid.cols, x: west, z: north, dx: cell.x, dz: cell.z },
