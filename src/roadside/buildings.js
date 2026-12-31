@@ -13,14 +13,26 @@ function plinth(m, f, layer = 'concrete') {
   m.box(f.w, f.floor - f.low + 0.6, f.d, { y: f.low - f.floor - 0.6, layer, skip: 'Y' });
 }
 const apronLength = (f) => f.front - (f.ditch ? 5.02 : 5.65);
-const onApron = (f, out) => ((f.road - f.floor) * out) / apronLength(f); // its height `out` metres from the front
-// A concrete strip from the shoulder to the door.
+// Height of the driveway's road end at `x`: just above the shoulder, which may slope along the building.
+const roadEnd = (m, f, x) => Math.max(...[0, 0.3].map((over) => m.ground(x, f.d / 2 + apronLength(f) + over))) + 0.03;
+const onApron = (m, f, x, out) => (roadEnd(m, f, x) * out) / apronLength(f); // its height `out` metres from the front
+// A concrete strip from the shoulder to the door, solid to the ground.
 function apron(m, f, width) {
   const long = apronLength(f);
-  const drop = f.floor - f.road;
   if (long < 0.5) return;
-  const thick = f.ditch ? 0.3 : Math.max(0.3, f.floor - f.low + 0.3); // a slab over the drain, else solid to the ground
-  m.box(width, thick, Math.hypot(long, drop), { z: f.d / 2 + long / 2, y: 0.02 - drop / 2 - thick / 2, rx: Math.atan2(drop, long), middle: true, layer: 'concrete', shade: 0.85, skip: 'Y' });
+  const [door, road] = [f.d / 2, f.d / 2 + long];
+  const deep = f.ditch ? 0.3 : Math.max(0.3, f.floor - f.low + 0.3); // only a slab over the drain
+  const n = Math.ceil(width / 2.5);
+  const style = { layer: 'concrete', shade: 0.85 };
+  const edge = Array.from({ length: n + 1 }, (_, i) => -width / 2 + (width * i) / n).map((x) => [x, roadEnd(m, f, x)]);
+  for (let i = 0; i < n; i++) {
+    const [[a, ya], [b, yb]] = [edge[i], edge[i + 1]];
+    m.quad([[a, ya, road], [b, yb, road], [b, 0.02, door], [a, 0.02, door]], style);
+    m.quad([[a, ya - 0.3, road], [b, yb - 0.3, road], [b, yb, road], [a, ya, road]], style);
+  }
+  const [[l, yl], [r, yr]] = [edge[0], edge[n]];
+  m.quad([[l, -deep, door], [l, yl - deep, road], [l, yl, road], [l, 0.02, door]], style);
+  m.quad([[r, yr - deep, road], [r, -deep, door], [r, 0.02, door], [r, yr, road]], style);
 }
 function legs(m, f, xs, zs, thick, style) {
   for (const x of xs) for (const z of zs) m.box(thick, f.floor - f.low + 0.7, thick, { x, z, y: f.low - f.floor - 0.7, skip: 'yY', ...style });
@@ -155,7 +167,7 @@ const MAKERS = {
     bench(m, -w * 0.25, f.d / 2 + 0.1, 1.5);
     m.box(0.9, 0.75, 0.55, { x: w * 0.3, z: f.d / 2 - 0.3, tint: rnd.pick([0xc8102e, 0x2a62c9, 0xeceae2]), rough: 0.35 }); // ice chest
     yield;
-    if (rnd.chance(0.6)) motorcycle(m, w / 2 + 1, m.ground(w / 2 + 1, f.d / 2 + 0.3), f.d / 2 + 0.3, 0.3, rnd.pick(BIKE_PAINT));
+    if (rnd.chance(0.6)) motorcycle(m, w / 2 + 1, m.ground(w / 2 + 1, f.d / 2 - 0.25), f.d / 2 - 0.25, 0.3, rnd.pick(BIKE_PAINT));
   },
 
   cottage(m, signs, f, rnd) {
@@ -218,7 +230,7 @@ const MAKERS = {
     const count = 4 + Math.floor(rnd() * 3);
     for (let i = 0; i < count; i++) {
       yield;
-      motorcycle(m, -w / 2 + 1.3 + i * 1.15, onApron(f, 1.45) + 0.03, d / 2 + 1.45, 0.35 + rnd.range(-0.08, 0.08), rnd.pick(BIKE_PAINT));
+      motorcycle(m, -w / 2 + 1.3 + i * 1.15, onApron(m, f, -w / 2 + 1.3 + i * 1.15, 1.45) + 0.02, d / 2 + 1.45, 0.35 + rnd.range(-0.08, 0.08), rnd.pick(BIKE_PAINT));
     }
     // bunting under the eaves
     bunting(m, [-w / 2, 2.35, d / 2 + 0.2], [w / 2, 2.35, d / 2 + 0.2], 0.25, rnd);

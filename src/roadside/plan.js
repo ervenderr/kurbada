@@ -65,7 +65,7 @@ export function createPlan(route) {
     route.place(s, side * (front + d / 2), p);
     const { x, z } = p;
     const yaw = p.yaw + (side * Math.PI) / 2; // facing the road
-    const road = route.at(s).y;
+    const road = route.place(s, side * 5).y; // the shoulder, where a driveway starts
     const r = Math.hypot(w, d) / 2;
     if (!free(x, z, r * 0.85)) return null;
     let low = Infinity;
@@ -120,7 +120,7 @@ export function createPlan(route) {
         const roll = rnd();
         const spot = { front: rnd.range(6.6, 9.5), seed: v * 100 };
         let made;
-        if (roll < 0.36) made = build('store', s, side, { ...spot, front: rnd.range(6.2, 7), w: rnd.range(4, 5.5), d: 3.4, drop: 3.2, sign: shops });
+        if (roll < 0.36) made = build('store', s, side, { ...spot, front: rnd.range(6.5, 7.2), w: rnd.range(4, 5.5), d: 3.4, drop: 3.2, sign: shops });
         else if (roll < 0.84) made = build('house', s, side, { ...spot, w: rnd.range(6, 9), d: rnd.range(5, 6.5), drop: 4 });
         else made = build('cottage', s, side, { ...spot, w: 4.4, d: 3.8, drop: 4 });
         if (made?.kind === 'store') shops++;

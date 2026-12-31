@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CHUNK } from '../src/config.js';
+import { raise } from '../src/roadside/buildings.js';
 import { BARRIER, CLEAR } from '../src/roadside/config.js';
 import { barrier } from '../src/roadside/furniture.js';
 import { construct, create } from '../src/roadside/index.js';
 import { createMesher } from '../src/roadside/mesher.js';
 import { createPlan, sightSetback } from '../src/roadside/plan.js';
 import { PLANTS } from '../src/roadside/plants.js';
+import { random } from '../src/roadside/random.js';
 import { scatter } from '../src/roadside/scatter.js';
 import { headless, realRoute } from './world.js';
 
@@ -85,6 +87,26 @@ test('every corner of every building is clear of the road', () => {
       }
     }
   }
+});
+
+test('no part of a building, awning or parked bike comes within reach of the road, only level driveways do', () => {
+  const p = {};
+  const worst = {};
+  for (const f of plan.features) {
+    const [solid, signs] = [createMesher(), createMesher()];
+    run(raise(solid, signs, f, random(f.seed * 31 + 5), route.groundHeight));
+    for (const m of [solid, signs]) {
+      const { position } = run(m.done()).attributes;
+      for (let k = 0; k < position.count; k++) {
+        const near = route.project(position.getX(k), position.getZ(k), undefined, 60);
+        if (!near || Math.abs(near.offset) >= CLEAR) continue;
+        const above = position.getY(k) - route.place(near.s, Math.sign(near.offset) * 5, p).y;
+        if (above > 0.12) worst[f.kind] = Math.min(worst[f.kind] ?? CLEAR, Math.abs(near.offset));
+        assert.ok(Math.abs(near.offset) > 4.9, `${f.kind} at ${f.s} covers the shoulder`);
+      }
+    }
+  }
+  assert.deepEqual(worst, {});
 });
 
 test('posts and poles stand off the lanes', () => {
