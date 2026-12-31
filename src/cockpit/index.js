@@ -16,7 +16,7 @@ const TWIST = 0.75; // of the throttle grip, fully open
 const { clamp } = THREE.MathUtils;
 
 export function create(ctx) {
-  const { camera, settings, input, events } = ctx;
+  const { camera, settings, input } = ctx;
   settings.mirrors ??= true;
   settings.horizonLock ??= 0.35;
   const helmet = createHelmet({ route: ctx.route, settings, baseFov: RENDER.fov });
@@ -38,7 +38,6 @@ export function create(ctx) {
       view?.update(dt, mode);
     },
     get mode() { return mode; },
-    events,
   };
 }
 
@@ -52,6 +51,7 @@ function createView(ctx) {
   const at = new THREE.Vector3();
   const aim = new THREE.Matrix4();
   const Y = new THREE.Vector3(0, 1, 0);
+  const turn = new THREE.Quaternion();
   let model = null;
   let mode = 'rider';
   let clock = 0;
@@ -97,7 +97,7 @@ function createView(ctx) {
     model.steer.quaternion.setFromAxisAngle(model.axis, -hand.steer);
     model.sides.forEach((side, i) => {
       const pull = i ? hand.brake : hand.clutch;
-      side.lever.quaternion.copy(side.rest).multiply(new THREE.Quaternion().setFromAxisAngle(Y, side.sign * pull * LEVER_PULL));
+      side.lever.quaternion.copy(side.rest).multiply(turn.setFromAxisAngle(Y, side.sign * pull * LEVER_PULL));
       side.hand.morphTargetInfluences[0] = pull;
       if (side.twist) {
         side.twist.rotation.x = -hand.throttle * TWIST;

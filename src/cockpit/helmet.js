@@ -18,6 +18,7 @@ export function createHelmet({ route, settings, baseFov }) {
   const e = new THREE.Euler(0, 0, 0, 'YXZ');
   const q = new THREE.Quaternion();
   const v = new THREE.Vector3();
+  const low = new THREE.Vector3();
   let lastSpeed = 0;
   let fallen = false;
 
@@ -83,9 +84,9 @@ export function createHelmet({ route, settings, baseFov }) {
     const t = state.clock;
     v.y += CAMERA.shake * state.rough * (Math.sin(t * 43) * 0.6 + Math.sin(t * 67 + 1) * 0.4);
     if (fall > 1e-3) {
-      const { height } = CAMERA.fall;
-      const low = new THREE.Vector3(-Math.cos(state.yaw) * 0.55 * state.side, height, Math.sin(state.yaw) * 0.55 * state.side);
-      v.lerp(low, fall);
+      const { height, aside, behind } = CAMERA.fall;
+      const [sin, cos] = [Math.sin(state.yaw), Math.cos(state.yaw)];
+      v.lerp(low.set(-cos * aside * state.side - sin * behind, height, sin * aside * state.side - cos * behind), fall);
     }
     pose.position.copy(view.position).add(v);
     const roll = lerp(state.lean * (1 - settings.horizonLock), CAMERA.fall.roll * state.side, fall);

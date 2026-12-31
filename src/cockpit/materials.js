@@ -30,7 +30,7 @@ export const LOOK = {
   cloth: surface(0x2b2d30, 0.92, 0, -1.9),
 };
 export const tint = (look, color) => ({ ...look, color });
-export const CLEAR = { smoke: { color: 0x15181a, alpha: 0.42 }, clear: { color: 0xc4cfd2, alpha: 0.1 }, lens: { color: 0xdfe6ea, alpha: 0.16 } };
+export const CLEAR = { smoke: { color: 0x15181a, alpha: 0.42 }, clear: { color: 0xc4cfd2, alpha: 0.1 }, lens: { color: 0xdfe6ea, alpha: 0.06 } };
 
 // Repeating noise: R leather, G plastic pebbles, B dirt, A fine scratches.
 function detailTexture() {

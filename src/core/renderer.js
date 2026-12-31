@@ -16,7 +16,7 @@ const LIGHT = {
   sunColor: 0xfff0d8,
   sky: 0.72, // strength of the light and reflections from the sky
   ground: 0x3d4a2c, // sunlit slopes seen from above, for light from below
-  exposure: 0.88,
+  exposure: 0.8,
   haze: 0.00017, // per metre
   shadowRange: 55, // metres each way from the middle of the shadow map
   shadowAhead: 38, // the middle lies this far in front of the rider

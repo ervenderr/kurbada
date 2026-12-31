@@ -83,9 +83,9 @@ export function addSqueeze(geometry) {
   geometry.morphAttributes.position = [to];
   return geometry;
 }
-export const mirroredHand = (geometry) => addSqueeze2(mirrored(geometry), geometry);
-function addSqueeze2(copy, original) {
-  const to = original.morphAttributes.position[0].clone();
+export function mirroredHand(geometry) {
+  const copy = mirrored(geometry);
+  const to = geometry.morphAttributes.position[0].clone();
   for (let i = 0; i < to.count; i++) to.setX(i, -to.getX(i));
   copy.morphAttributes.position = [to];
   return copy;
@@ -125,7 +125,7 @@ export function addRider(b, rig, seat, elbow, wristAt = null) {
     b.add('trim', skin(both((s) => limb(side(elbow, s), side(wristAt, s), 0.056, 0.041)), [[-0.62, y - 0.25, -0.15], [0.62, y + 0.12, z + 0.05]], cell), tint(LOOK.cloth, rig.jacket));
     b.add('trim', skin(both((s) => blend(0.03, limb(side(wristAt, s), [x * s, y + 0.03, z], 0.036, 0.034), limb([(x - 0.035) * s, y + 0.004, z + 0.026], [(x + 0.03) * s, y, z + 0.018], 0.026))), [[-0.5, y - 0.09, z - 0.2], [0.5, y + 0.1, z + 0.1]], cell * 0.7), LOOK.leather);
   }
-  const cell = b.full ? 0.017 : 0.032;
+  const cell = b.full ? 0.017 : 0.045;
   const box = [[-0.62, 0.15, -0.5], [0.62, seat + 0.2, 0.62]];
   b.add('trim', skin(torso, [[-0.62, hipY - 0.15, -0.42], [0.62, seat - 0.05, 0.3]], cell), tint(LOOK.cloth, rig.jacket));
   b.add('trim', skin(legs, box, cell), tint(LOOK.cloth, 0x1d2530));
@@ -133,7 +133,7 @@ export function addRider(b, rig, seat, elbow, wristAt = null) {
 }
 
 export function addHead(b, rig, seat) {
-  const cell = b.full ? 0.017 : 0.032;
+  const cell = b.full ? 0.017 : 0.045;
   const head = [0, seat - 0.02, -0.1];
   b.add('trim', skin(limb([0, seat - 0.32, -0.15], [0, seat - 0.15, -0.13], 0.085, 0.068), [[-0.12, seat - 0.44, -0.27], [0.12, seat - 0.04, -0.02]], cell), tint(LOOK.cloth, rig.jacket));
   // Helmet: a shell with a dark visor and a chin bar.

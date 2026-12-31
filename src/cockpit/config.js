@@ -17,7 +17,7 @@ export const CAMERA = {
   shake: 0.0011, // metres at full speed
   widen: 7, // degrees of extra view at 40 m/s
   look: { mouse: 0.0022, pad: 1.5, yaw: 1.7, up: 0.6, down: 0.85, hold: 0.7, back: 3.5 },
-  fall: { height: 0.42, roll: 1.0, pitch: -0.1, rate: 5 },
+  fall: { height: 0.42, aside: 0.95, behind: 0.5, roll: 0.8, pitch: -0.1, rate: 5 },
   jump: 6, // metres between two frames that mean a restart, not riding
 };
 export const CHASE = { back: 3.3, up: 1.75, ahead: 5, rate: 5, lean: 0.12 };
