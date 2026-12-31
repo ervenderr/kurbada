@@ -1,6 +1,6 @@
 // The audio graph. Works on a live AudioContext or an OfflineAudioContext, which is how it is checked without ears.
-import { AMBIENCE, MIX, SOUNDS } from './config.js';
-import { impulse } from './samples.js';
+// Everything that plays on is made once; only one-shots come and go, and their number is limited.
+import { MIX, SOUNDS } from './config.js';
 import { place } from './space.js';
 import { createVoices } from './voices.js';
 
@@ -18,7 +18,7 @@ export function createMixer(context, samples) {
   };
 
   // Everything → compressor → soft clip → volume. The soft clip cannot output more than ±0.96, whatever goes in.
-  const volume = gain(MIX.volume, context.destination);
+  const volume = gain(0, context.destination);
   const clip = context.createWaveShaper();
   clip.curve = Float32Array.from({ length: 2049 }, (_, i) => 0.96 * Math.tanh(((i - 1024) / 1024) * 2) / Math.tanh(2));
   clip.connect(volume);
@@ -28,12 +28,6 @@ export function createMixer(context, samples) {
   compressor.attack.value = 0.002;
   compressor.release.value = 0.16;
   compressor.connect(gain(0.5, clip));
-  const echo = context.createConvolver();
-  const [left, right] = impulse(context.sampleRate);
-  echo.buffer = context.createBuffer(2, left.length, context.sampleRate);
-  echo.buffer.copyToChannel(left, 0);
-  echo.buffer.copyToChannel(right, 1);
-  echo.connect(gain(MIX.echo, compressor));
 
   const voices = createVoices(MIX.voices);
   const ears = { x: 0, y: 0, z: 0, rightX: 1, rightZ: 0 };
@@ -49,22 +43,31 @@ export function createMixer(context, samples) {
     return { filter, out, panner };
   }
 
+  // Moves a parameter smoothly, and only when it really changed.
+  function glider() {
+    const last = new Map();
+    return (param, value) => {
+      if (Math.abs(value - (last.get(param) ?? Infinity)) <= Math.abs(value) * 0.005) return;
+      last.set(param, value);
+      param.setTargetAtTime(value, context.currentTime, MIX.smooth);
+    };
+  }
+
   return {
     context,
     ears,
     voices,
-    setVolume: (value) => volume.gain.setTargetAtTime(value, context.currentTime, 0.02),
+    setVolume: (value, time = MIX.fade) => volume.gain.setTargetAtTime(value, context.currentTime, time),
 
     // A one-shot. Without `at` it plays at the listener.
-    play(name, { at = ears, gain: level = 1, rate = 1, sample = name, delay = 0 } = {}) {
+    play(name, { at = ears, gain: level = 1, rate = 1 } = {}) {
       const { gain: base, near, priority } = SOUNDS[name];
       const spot = place(ears, at, near);
       if (spot.distance > MIX.range || base * level * spot.gain < 0.002) return;
-      const buffer = buffers.get(sample);
-      const start = context.currentTime + spot.delay + delay;
+      const buffer = buffers.get(name);
+      const start = context.currentTime + spot.delay;
       const source = context.createBufferSource();
       const { filter, out, panner } = chain(base * level * spot.gain, spot.pan, spot.cutoff);
-      const until = start + buffer.duration / rate;
       const stop = () => {
         out.gain.setTargetAtTime(0, context.currentTime, 0.008);
         source.stop(context.currentTime + 0.05);
@@ -72,24 +75,16 @@ export function createMixer(context, samples) {
       source.buffer = buffer;
       source.playbackRate.value = rate;
       source.connect(filter);
-      const send = context.createGain();
-      send.gain.value = spot.wet;
-      out.connect(send).connect(echo);
-      source.onended = () => [source, filter, out, panner, send].forEach((node) => node.disconnect());
+      source.onended = () => [source, filter, out, panner].forEach((node) => node.disconnect());
       source.start(start);
-      if (!voices.add({ priority, until, stop }, context.currentTime)) source.stop();
+      if (!voices.add({ priority, until: start + buffer.duration / rate, stop }, context.currentTime)) source.stop();
     },
 
-    // A continuous sound that starts silent. `set` skips values that barely changed.
+    // A continuous sound that starts silent. Switch sample with `use` only while it is silent.
     loop(name) {
       const { filter, out, panner } = chain(0, 0, 20000);
+      const glide = glider();
       let source = null;
-      const last = {};
-      const glide = (key, param, value) => {
-        if (Math.abs(value - (last[key] ?? 0)) <= Math.abs(value) * 0.005) return;
-        last[key] = value;
-        param.setTargetAtTime(value, context.currentTime, MIX.smooth);
-      };
       const use = (sample) => {
         source?.stop();
         source?.disconnect();
@@ -98,26 +93,34 @@ export function createMixer(context, samples) {
         source.loop = true;
         source.connect(filter);
         source.start(0, Math.random() * source.buffer.duration);
-        last.rate = undefined;
       };
       use(name);
       return {
         use,
-        set({ gain: level, rate = 1, pan = 0, cutoff = 20000 }) {
-          glide('gain', out.gain, level < 0.0005 ? 0 : level);
-          glide('rate', source.playbackRate, rate);
-          glide('pan', panner.pan, pan);
-          glide('cutoff', filter.frequency, cutoff);
+        set(level, rate = 1, pan = 0, cutoff = 20000) {
+          glide(out.gain, level < 0.0005 ? 0 : level);
+          glide(source.playbackRate, rate);
+          glide(panner.pan, pan);
+          glide(filter.frequency, cutoff);
         },
       };
     },
 
-    startAmbience() {
-      const source = context.createBufferSource();
-      source.buffer = buffers.get('ambience');
-      source.loop = true;
-      source.connect(gain(AMBIENCE.gain, compressor));
-      source.start();
+    // The rider's engine. `choose` swaps the bike.
+    async engine(spec) {
+      await context.audioWorklet.addModule(new URL('./engine-voice.js', import.meta.url));
+      const node = new AudioWorkletNode(context, 'engine-voice', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: spec });
+      node.connect(compressor);
+      const rpm = node.parameters.get('rpm');
+      const load = node.parameters.get('load');
+      const glide = glider();
+      return {
+        choose: (next) => node.port.postMessage(next),
+        set(turns, pull) {
+          glide(rpm, turns);
+          glide(load, pull);
+        },
+      };
     },
   };
 }

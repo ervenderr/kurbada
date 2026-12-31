@@ -2,7 +2,6 @@
 import { ENGINE } from './config.js';
 
 export const RATE = 44100;
-const AMBIENT_RATE = 22050; // it is all low rumble
 const TAU = Math.PI * 2;
 
 function noiseSource(seed) {
@@ -33,7 +32,7 @@ const bandpass = (hz, q, rate = RATE) => {
   };
 };
 const decay = (t, seconds) => (t < 0 ? 0 : Math.exp(-t / seconds));
-// A falling tone, the body of thuds and gunshots.
+// A falling tone, the body of thuds.
 const drop = (t, from, to, seconds) => (t < 0 ? 0 : Math.sin(TAU * (to * t + (from - to) * seconds * (1 - Math.exp(-t / seconds)))));
 
 function finish(data, level) {
@@ -64,40 +63,7 @@ function loopData(seconds, seed, sample, rate, level) {
 }
 const loop = (seconds, seed, sample) => ({ channels: [loopData(seconds, seed, sample, RATE, 0.8)], rate: RATE, loop: true });
 
-function gun({ seed, crack, crackHz, second, body, bodyHz, thump, from, tail, tailHz }) {
-  const sharp = highpass(crackHz);
-  const mid = lowpass(bodyHz);
-  const low = lowpass(tailHz);
-  return shot(0.9, seed, (t, noise) => {
-    const x = noise();
-    const snap = sharp(x) * (decay(t, crack) + 0.6 * decay(t - second, crack));
-    const slide = sharp(x) * 0.05 * decay(t - 0.07, 0.006); // the action cycling
-    return Math.tanh(2.6 * (snap + 1.5 * mid(x) * decay(t, body) + 0.9 * drop(t, from, 48, 0.03) * decay(t, thump) + 1.3 * low(x) * decay(t, tail))) + slide;
-  });
-}
-
 const modes = (t, list, seconds) => list.reduce((s, hz, i) => s + Math.sin(TAU * hz * t + i) * decay(t, seconds / (1 + i * 0.35)), 0) / list.length;
-
-function click(at, hz, seconds, seed) {
-  const ring = bandpass(hz, 6);
-  const noise = noiseSource(seed);
-  return (t) => ring(noise() * decay(t - at, seconds)) * 3;
-}
-
-function clicks(seconds, seed, list) {
-  const parts = list.map(([at, hz, length, level], i) => [click(at, hz, length, seed + i), level]);
-  return shot(seconds, seed, (t) => parts.reduce((s, [part, level]) => s + part(t) * level, 0));
-}
-
-function step(seed, hz, grit, thud) {
-  const low = lowpass(hz);
-  const high = bandpass(hz * 3, 0.8);
-  return shot(0.16, seed, (t, noise) => {
-    const x = noise();
-    const scrape = decay(t - 0.045, 0.022) * Math.min(1, Math.max(0, t - 0.045) * 200); // the toe after the heel
-    return low(x) * decay(t, 0.014) * 2 + thud * drop(t, 130, 60, 0.02) * decay(t, 0.02) + grit * high(x) * (0.5 * decay(t, 0.02) + scrape);
-  });
-}
 
 function horn(seconds, notes, bright) {
   const soft = lowpass(bright);
@@ -141,34 +107,6 @@ function screech() {
   });
 }
 
-function siren() {
-  const seconds = 3.6;
-  const low = 620;
-  const high = 1280;
-  // Whole number of cycles in the loop, so the tone joins up.
-  const middle = Math.round(((low + high) / 2) * seconds) / seconds;
-  const swing = (high - low) / 2;
-  const soft = lowpass(2600);
-  return loop(seconds, 5, (t) => {
-    const phase = TAU * middle * t - (swing * seconds) * Math.sin((TAU * t) / seconds);
-    return soft(Math.tanh(1.8 * Math.sin(phase) + 0.5 * Math.sin(phase * 2)));
-  });
-}
-
-function ambience() {
-  const seconds = 9;
-  const side = (seed, shift) => {
-    const rumble = lowpass(140, AMBIENT_RATE);
-    const wash = bandpass(480, 0.6, AMBIENT_RATE);
-    const hiss = bandpass(1500, 0.5, AMBIENT_RATE);
-    return loopData(seconds, seed, (t, x) => {
-      const swell = (cycles) => 0.65 + 0.35 * Math.sin((TAU * cycles * t) / seconds + shift + cycles);
-      return rumble(x) * 2.4 * swell(1) + wash(x) * 0.8 * swell(2) + hiss(x) * 0.13 * swell(3);
-    }, AMBIENT_RATE, 0.8);
-  };
-  return { channels: [side(11, 0), side(12, 1.7)], rate: AMBIENT_RATE, loop: true };
-}
-
 function bird(seed, base, notes) {
   const random = noiseSource(seed);
   const calls = Array.from({ length: notes }, (_, i) => ({ at: i * 0.13 + random() * 0.02, hz: base * (1 + random() * 0.18), bend: random() * 1400 }));
@@ -191,78 +129,90 @@ function crash() {
   });
 }
 
-function thud(seconds, seed, hz, from, length) {
-  const low = lowpass(hz);
-  return shot(seconds, seed, (t, noise) => 2.4 * low(noise()) * decay(t, length * 0.6) + drop(t, from, from * 0.4, 0.03) * decay(t, length));
-}
-
-function impactWorld() {
-  const high = highpass(1800);
-  const low = lowpass(900);
-  return shot(0.35, 41, (t, noise) => {
+// Air pushed aside by something passing close.
+function whoosh() {
+  const air = lowpass(900);
+  const edge = bandpass(700, 0.7);
+  return shot(0.7, 51, (t, noise) => {
     const x = noise();
-    return high(x) * decay(t, 0.008) + 1.5 * low(x) * decay(t, 0.03) + 0.1 * high(x) * decay(t - 0.05, 0.07); // then falling grit
+    return (air(x) + edge(x)) * Math.sin(Math.PI * Math.min(1, t / 0.68) ** 0.6) ** 2;
   });
 }
 
-function impactMetal() {
-  const high = highpass(2500);
-  return shot(0.4, 43, (t, noise) => high(noise()) * decay(t, 0.004) + 1.2 * modes(t, [1370, 2210, 3140, 4630], 0.09));
+// Pink-like noise with slow swells: wind when filtered, tyre roar when not.
+function air(seed, seconds, swell) {
+  const parts = [[90, 3.2], [420, 1.6], [2400, 0.8]].map(([hz, level]) => [lowpass(hz), level]);
+  return loop(seconds, seed, (t, x) => {
+    const gust = 1 + swell * (0.6 * Math.sin((TAU * 2 * t) / seconds) + 0.4 * Math.sin((TAU * 5 * t) / seconds + 1));
+    return parts.reduce((s, [filter, level]) => s + filter(x) * level, 0) * gust;
+  });
 }
 
-function whoosh() {
-  const air = bandpass(1100, 0.9);
-  return shot(0.2, 51, (t, noise) => air(noise()) * Math.sin(Math.PI * Math.min(1, t / 0.19)) ** 2);
+// Many small stones: a dense crackle over a low crunch.
+function gravel() {
+  const stones = [1100, 2300, 3900].map((hz) => bandpass(hz, 2.5));
+  const crunch = lowpass(260);
+  return loop(2.3, 57, (t, x) => {
+    const hit = Math.abs(x) > 0.985 ? x * 9 : 0;
+    return stones.reduce((s, f) => s + f(hit), 0) + crunch(x) * 1.4;
+  });
+}
+
+// Metal and plastic dragged over asphalt.
+function scrape() {
+  const metal = [640, 1530, 2710, 4100].map((hz, i) => bandpass(hz, 9 - i));
+  const rough = bandpass(1500, 0.6);
+  const judder = lowpass(28);
+  return loop(1.9, 59, (t, x) => {
+    const grab = Math.min(2.2, Math.abs(judder(x)) * 26);
+    return (metal.reduce((s, f) => s + f(x), 0) * 1.6 + rough(x)) * (0.35 + grab);
+  });
+}
+
+// Cicadas and crickets: a few thin tones, each pulsing at its own whole number of beats per loop.
+function insects() {
+  const seconds = 4;
+  const callers = [[4180, 172, 1, 0.8], [5230, 236, 3, 0.55], [6470, 68, 2, 0.35]];
+  const band = callers.map(([hz]) => bandpass(hz, 14));
+  return loop(seconds, 87, (t, x) => callers.reduce((sum, [, beats, swells, level], i) => {
+    const pulse = Math.max(0, Math.sin((TAU * beats * t) / seconds)) ** 2;
+    const swell = 0.55 + 0.45 * Math.sin((TAU * swells * t) / seconds + i * 2);
+    return sum + band[i](x) * pulse * swell * level;
+  }, 0));
+}
+
+// The coucal: a run of low hoots that speeds up and falls.
+function coucal() {
+  const hoots = Array.from({ length: 9 }, (_, i) => ({ at: 0.34 * i - 0.014 * i * i, hz: 520 - i * 17 }));
+  return shot(2.4, 89, (t) => hoots.reduce((s, { at, hz }, i) => {
+    const u = (t - at) / 0.13;
+    return u < 0 || u > 1 ? s : s + Math.sin(Math.PI * u) ** 2 * Math.sin(TAU * hz * (t - at)) * (1 - i * 0.06);
+  }, 0));
+}
+
+function clunk() {
+  return shot(0.12, 61, (t, noise) => drop(t, 240, 110, 0.012) * decay(t, 0.02) + 0.35 * modes(t, [1450, 2350], 0.012) + 0.2 * noise() * decay(t, 0.004));
 }
 
 // { name: { channels, rate, loop } }
 export function bakeSamples() {
-  const heart = (t, at) => drop(t - at, 75, 42, 0.03) * decay(t - at, 0.055) * Math.min(1, Math.max(0, t - at) * 250);
   return {
-    pistol: gun({ seed: 1, crack: 0.007, crackHz: 2400, second: 0.012, body: 0.04, bodyHz: 1700, thump: 0.06, from: 210, tail: 0.13, tailHz: 520 }),
-    rifle: gun({ seed: 2, crack: 0.011, crackHz: 3400, second: 0.005, body: 0.03, bodyHz: 2900, thump: 0.09, from: 150, tail: 0.2, tailHz: 900 }),
     crash: crash(),
-    impactWorld: impactWorld(),
-    impactMetal: impactMetal(),
-    impactBody: thud(0.25, 45, 520, 150, 0.04),
-    punch: thud(0.28, 47, 1100, 140, 0.05),
-    hurt: thud(0.35, 49, 300, 95, 0.09),
+    clunk: clunk(),
     whoosh: whoosh(),
-    magOut: clicks(0.3, 61, [[0.0, 2300, 0.006, 0.7], [0.06, 1500, 0.02, 0.5]]),
-    magIn: clicks(0.4, 65, [[0.0, 1300, 0.012, 1], [0.16, 2700, 0.01, 0.6], [0.23, 1900, 0.009, 1]]),
-    empty: clicks(0.12, 69, [[0.0, 3100, 0.004, 1]]),
-    stepHard: step(71, 1100, 0.5, 0.8),
-    stepRoad: step(73, 750, 0.9, 0.7),
-    stepGrass: step(75, 420, 1.3, 0.3),
-    heartbeat: shot(0.45, 1, (t) => heart(t, 0) + 0.7 * heart(t, 0.19)),
     horn: horn(0.55, [{ hz: 415, from: 0, to: 0.5 }, { hz: 523, from: 0, to: 0.5 }], 2600),
     hornJeepney: horn(1.05, [{ hz: 349, from: 0, to: 0.16 }, { hz: 440, from: 0.17, to: 0.33 }, { hz: 523, from: 0.34, to: 0.5 }, { hz: 440, from: 0.52, to: 1 }, { hz: 349, from: 0.52, to: 1 }], 3400),
     bird: bird(81, 3600, 4),
     bird2: bird(83, 4700, 7),
+    coucal: coucal(),
     engineSedan: engine({ cylinders: 4, seed: 21, uneven: 0.12, clatter: 0.15, bite: 0.25, resonances: [[88, 3, 1.4], [205, 3, 0.9], [430, 2, 0.4]] }),
     engineDiesel: engine({ cylinders: 4, seed: 23, uneven: 0.3, clatter: 1.1, bite: 0.7, resonances: [[70, 3, 1.6], [150, 2.5, 1], [620, 2, 0.6]] }),
     engineSingle: engine({ cylinders: 1, seed: 25, uneven: 0.2, clatter: 0.4, bite: 0.6, resonances: [[120, 2, 1.2], [310, 3, 1.3], [840, 3, 0.8]] }),
-    screech: screech(),
-    siren: siren(),
-    ambience: ambience(),
+    wind: air(53, 5, 0.25),
+    roll: air(55, 2.7, 0),
+    gravel: gravel(),
+    skid: screech(),
+    scrape: scrape(),
+    insects: insects(),
   };
-}
-
-// City echo: a few slaps off facing buildings, then a darkening tail. Returns left and right.
-export function impulse(rate) {
-  const seconds = 1.9;
-  const slaps = [[0.061, 0.5], [0.093, 0.42], [0.148, 0.36], [0.231, 0.26], [0.352, 0.16]];
-  return [7, 8].map((seed, side) => {
-    const noise = noiseSource(seed);
-    const dull = lowpass(2800, rate);
-    const block = highpass(120, rate);
-    const n = Math.round(seconds * rate);
-    const data = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const t = i / rate;
-      const slap = slaps.reduce((s, [at, level]) => s + level * decay(t - at * (1 + side * 0.07), 0.006), 0);
-      data[i] = block(dull(noise() * (slap + 0.12 * Math.min(1, t * 20) * decay(t, 0.38))));
-    }
-    return data;
-  });
 }

@@ -48,7 +48,7 @@ a { color: inherit; }
 .climb .all { fill: #3b5a4e; }
 .climb .done { fill: #6f7b77; }
 #climb-at { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; }
-#climb-height { position: absolute; left: 0.8em; bottom: 0.15em; font-size: 0.85em; }
+#climb-height { position: absolute; left: 0.8em; bottom: 0.15em; font-size: 0.85em; text-shadow: 0 0 3px #000, 0 0 2px #000; }
 #gps footer { display: grid; grid-template-columns: 1fr auto; align-items: baseline; padding: 0.4em 0.9em 0.75em; color: var(--soft); }
 #eta { grid-row: span 2; align-self: center; font: 700 1.65em/1 var(--din); color: var(--white); white-space: nowrap; }
 #eta-left, #eta-distance { text-align: right; font-variant-numeric: tabular-nums; }
@@ -76,6 +76,7 @@ button:disabled { opacity: 0.75; cursor: progress; }
 .screen-start { grid-template-columns: 1fr 250px; gap: 14px 28px; padding: 18px 22px 16px; }
 #bikes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 0; border: 0; min-width: 0; }
 #bikes legend, .depart > label { padding: 0; margin-bottom: 6px; font-size: 18px; font-weight: 700; }
+#bikes legend small { margin-left: 10px; color: var(--soft); font-size: 14.5px; font-weight: 400; }
 .bike { position: relative; display: grid; grid-template-columns: 116px 1fr; align-content: start; column-gap: 14px; padding: 10px 14px 12px; border: 2px solid #ffffff4d; border-radius: 10px; cursor: pointer; }
 .bike:hover { border-color: #ffffffb3; }
 .bike input { position: absolute; opacity: 0; }
@@ -126,7 +127,7 @@ button:disabled { opacity: 0.75; cursor: progress; }
 .columns { display: grid; grid-template-columns: 1fr 1.35fr; gap: 36px; margin: 16px 0 20px; }
 .settings label { display: flex; justify-content: space-between; font-size: 17px; }
 .settings p { margin-bottom: 18px; color: var(--soft); font-size: 14.5px; }
-.settings input[type='range'] { width: 100%; height: 32px; accent-color: var(--yellow); }
+.settings input[type='range'] { width: 100%; height: 24px; margin: 8px 0 12px; accent-color: var(--yellow); }
 .settings .check { justify-content: flex-start; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; }
 .check input { width: 20px; height: 20px; accent-color: var(--yellow); }
 table { border-collapse: collapse; font-size: 15px; text-align: left; }
