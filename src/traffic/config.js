@@ -18,23 +18,24 @@ export const KINDS = {
 };
 
 export const TRAFFIC = {
-  count: 30,
-  capacity: 40, // a riding group may go over `count`
+  count: 36, // so that there are still 30 while the next ones wait for a hidden place
+  capacity: 46, // a riding group may go over `count`
   ahead: 900, // of the player, along the road
   behind: 300,
   leeway: 120, // past those before a vehicle is taken away
-  spawnEvery: 0.25, // seconds
+  spawnEvery: 0.1, // seconds between attempts
+  roadEnd: 40, // metres before the last of the drawn road where vehicles stop
   quietAhead: 45, // empty road in front of the player after a restart
   quietBehind: 25,
   jump: 60, // metres in one step that count as a restart somewhere else
-  tooFar: 600, // straight-line metres at which nobody notices something appear
+  tooFar: 600, // level metres at which nobody notices something appear
   maxBrake: 7.5,
   edge: 0.15, // kept from the outside of the shoulder
   group: { chance: 0.4, size: [2, 4], spacing: 15 },
   giveUp: 45, // seconds without moving before a stuck vehicle out of sight is taken away
 };
 
-export const PLAYER = { half: { x: 0.42, z: 1.05 }, room: 0.4, hornBraking: 3.4, hornEvery: 3.5, passGap: 1.5, passSpeed: 3 };
+export const PLAYER = { half: { x: 0.42, z: 1.05 }, eye: 1.4, room: 0.4, hornBraking: 3.4, hornEvery: 3.5, passGap: 1.5, passSpeed: 3 };
 
 export const LEVELS = { close: 26, cheap: 125, stay: 4 }; // metres from the camera
 

@@ -199,3 +199,26 @@ test('clear empties a stretch, a jump fills the road again, and close passes are
   for (let i = 0; i < 3 * MINUTE; i++) world.step();
   assert.ok(passes.length && passes.every(({ id, gap }) => id > 0 && gap >= 0 && gap < 1.5));
 });
+
+test('nobody vanishes in view at either end of the road, and it stays busy up to the finish', () => {
+  for (const [s, seed] of [[9000, 5], [9000, 6], [20, 1]]) {
+    const world = ride(seed, { s, stops: false });
+    const { list, sim } = world.ctx.traffic;
+    world.step();
+    let before = [...list];
+    let least = Infinity;
+    for (let i = 0; i < 75 / STEP.dt && world.bike.s < route.length - 40; i++) {
+      world.step();
+      least = Math.min(least, list.length);
+      for (const v of before) {
+        if (!v.gone) continue;
+        const { x, z } = v.position;
+        const { position: eye } = sim.player;
+        if (Math.hypot(x - eye.x, z - eye.z) > 595) continue;
+        assert.ok(!sim.guide.inView({ ...eye, y: eye.y + 1.4 }, { x, y: v.position.y + 1.5, z }), `a ${v.kind} vanished ${(v.s - world.bike.s).toFixed(0)} m away in plain view`);
+      }
+      before = [...list];
+    }
+    assert.ok(least >= 30, `down to ${least} vehicles`);
+  }
+});
