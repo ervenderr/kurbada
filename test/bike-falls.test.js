@@ -38,6 +38,109 @@ test('riding into a car is one fall, then the bike stands in its lane clear of t
   assert.ok(Math.abs(bike.s - ctx.traffic.list[0].s) > 2.15 + FALL.standSafe);
 });
 
+// Rolls gently until something is touched, then keeps pushing against it.
+function nudge(rig, kmh, seconds = 6) {
+  rig.run(seconds, () => ({ throttle: rig.bike.speed < kmh / 3.6 ? 0.35 : 0, brake: rig.bike.speed > (kmh + 0.5) / 3.6 ? 0.3 : 0 }));
+}
+
+test('touching a standing car at walking pace stops the bike, it does not throw it down', () => {
+  for (const kmh of [0.5, 1, 2, 5]) {
+    const rig = mount('underbone', flat);
+    rig.bike.reset(500);
+    const sedan = car(500 + 2.15 + TOUCH.half.z + 0.3, 1.75);
+    rig.ctx.traffic = { list: [sedan] };
+    nudge(rig, kmh);
+    assert.deepEqual(rig.falls, [], `${kmh} km/h`);
+    const gap = sedan.s - rig.bike.s - 2.15 - TOUCH.half.z;
+    assert.ok(Math.abs(gap - TOUCH.room) < 0.05, `${kmh} km/h: ${gap.toFixed(2)} m from the bumper`);
+    assert.ok(rig.bike.speed < 0.3 && Math.abs(rig.bike.offset - 1.75) < 0.1);
+  }
+});
+
+test('a bike held back by a standing car can be steered round it', () => {
+  for (const kind of ['scooter', 'underbone', 'big']) {
+    const { ctx, bike, falls, run } = mount(kind, flat);
+    bike.reset(500);
+    const sedan = car(503.3, 1.75);
+    ctx.traffic = { list: [sedan] };
+    run(2, { throttle: 0.4, steer: 0 });
+    assert.ok(bike.s < 500.4);
+    run(15, () => ({ throttle: bike.speed < 1.5 ? 0.4 : 0, steer: bike.offset > 0.1 && bike.yaw < 1.1 ? -1 : bike.yaw > 0.05 ? 1 : 0 }), () => bike.s > 507);
+    assert.ok(bike.s > 507, `${kind} is still at ${bike.s.toFixed(1)}, offset ${bike.offset.toFixed(1)}`);
+    assert.deepEqual(falls, []);
+  }
+});
+
+test('a vehicle counts by how fast it meets the bike, not by how fast the bike rides', () => {
+  const meet = (kmh, theirs, more = {}) => {
+    const rig = mount('underbone', flat);
+    rig.bike.reset(500);
+    rig.run(20, { throttle: 1 }, () => rig.bike.speed >= kmh / 3.6);
+    const other = car(rig.bike.s + 6, 1.75, { speed: theirs / 3.6, ...more });
+    rig.ctx.traffic = { list: [other] };
+    const along = other.yaw === flat.at(500).yaw ? 1 : -1;
+    rig.run(5, () => {
+      other.s += along * other.speed / 60;
+      other.position.z += along * other.speed / 60;
+      return { throttle: rig.bike.speed < kmh / 3.6 ? 0.5 : 0.1 };
+    }, () => rig.falls.length > 0);
+    return rig;
+  };
+  const behind = meet(32, 29);
+  assert.deepEqual(behind.falls, [], 'catching it at 3 km/h');
+  assert.ok(Math.abs(behind.bike.speed * 3.6 - 29) < 1.5, 'rolls on at its speed');
+  assert.equal(meet(32, 10).falls[0]?.reason, 'vehicle');
+  assert.equal(meet(4, 30, { yaw: flat.at(500).yaw + Math.PI, dir: -1 }).falls[0]?.reason, 'vehicle', 'head-on');
+});
+
+test('a post beyond the shoulder stops a slow bike and throws a fast one', () => {
+  const at = flat.place(520, -6.6);
+  const roadside = { barriers: [], posts: [{ s: 520, x: at.x, z: at.z, r: 0.17 }] };
+  const into = (speed, offset = -6.6) => {
+    const rig = mount('underbone', flat);
+    rig.ctx.roadside = roadside;
+    rig.bike.reset(514, offset);
+    rig.bike.speed = speed;
+    rig.run(12, () => ({ throttle: rig.bike.speed < speed ? 0.5 : 0 }), () => rig.falls.length > 0 || rig.bike.s > 524);
+    return rig;
+  };
+  assert.equal(into(6).falls[0]?.reason, 'barrier');
+  const slow = into(1);
+  assert.deepEqual(slow.falls, []);
+  assert.ok(slow.bike.s < 519 && slow.bike.speed < 0.3);
+  const past = into(6, -6);
+  assert.deepEqual(past.falls, []);
+  assert.ok(past.bike.s > 524, 'room beside it is room');
+});
+
+test('crossing the drain takes the bike down and up again, not from one height to another in a frame', () => {
+  const real = realRoute();
+  for (const speed of [4, 9, 14, 20]) {
+    for (const state of ['riding', 'fallen']) {
+      const { ctx, bike, step } = mount('underbone', real);
+      bike.reset(2690, -4.9);
+      Object.assign(bike, { speed, yaw: bike.yaw + 0.7 });
+      if (state === 'fallen') {
+        ctx.traffic = { list: [{ position: { ...bike.position }, yaw: bike.yaw, speed: 0, half: { x: 0.5, z: 0.5 } }] };
+        step();
+        ctx.traffic.list = [];
+      }
+      assert.equal(bike.state, state);
+      let deepest = 0;
+      for (let i = 0; i < 90 && Math.abs(bike.offset) < 7.5; i++) {
+        const { y } = bike.position;
+        const going = bike.speed;
+        step({ throttle: 0, brake: 0, steer: 0 });
+        const change = Math.abs(bike.position.y - y);
+        deepest = Math.max(deepest, change);
+        assert.ok(change < going / 60 + 0.05, `${state} at ${speed} m/s: ${change.toFixed(2)} m in one frame, offset ${bike.offset.toFixed(2)}`);
+      }
+      assert.ok(Math.abs(bike.offset) > 5.2, 'reached the drain');
+      assert.ok(deepest > 0.02, 'and went into it');
+    }
+  }
+});
+
 test('standing up waits for vehicles that are arriving, and the reset key works at once', () => {
   const { ctx, bike, falls, run, step } = riding(12);
   ctx.traffic = { list: [car(bike.s + 20, 1.75), car(bike.s - 40, 1.75, { id: 2, speed: 14 })] };

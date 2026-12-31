@@ -23,6 +23,9 @@ function cruise(kind, speed, route = carPark()) {
   return rig;
 }
 
+// What the real bikes are measured against: seconds from 0 to 60 km/h. A spec may not drift towards what the model does.
+const REAL_TO60 = { big: 3.1 };
+
 // The makers' figures for the Philippine models. The Dominar's power is the lead's choice between two published ones.
 const PUBLISHED = {
   scooter: { name: 'Tikling 125', cc: 124.9, mass: 111, wheelbase: 1.28, seatHeight: 0.769, watts: [11.5 * 745.7, 8500], torque: [10.8, 5000] },
@@ -51,6 +54,7 @@ for (const kind of KINDS) {
   test(`${kind}: 0 to 60 km/h and top speed are what its spec says`, () => {
     const { bike, run, falls } = mount(kind, flat);
     const to60 = run(30, { throttle: 1 }, () => bike.speed >= 60 * KMH);
+    if (REAL_TO60[kind]) assert.equal(spec.to60, REAL_TO60[kind]);
     close(to60, spec.to60, 0.03, '0 to 60');
     run(90, { throttle: 1 });
     close(bike.speed, spec.topSpeed, 0.03, 'top speed');
@@ -244,6 +248,73 @@ test('held speed does not make the gearbox hunt, and it shifts through the gears
     assert.equal(bike.gear, 1);
   }
 });
+
+for (const kind of ['underbone', 'big']) {
+  const { engine } = BIKES[kind];
+
+  test(`${kind}: a full-throttle launch uses the revs in every gear, first included`, () => {
+    const { bike, run } = mount(kind, flat);
+    const peaks = [];
+    let gear = 1;
+    let peak = 0;
+    run(20, () => {
+      if (bike.gear !== gear) peaks.push(peak);
+      peak = bike.gear === gear ? Math.max(peak, bike.rpm) : 0;
+      gear = bike.gear;
+      return { throttle: 1 };
+    });
+    assert.ok(peaks.length >= 3);
+    for (const [i, rpm] of peaks.entries()) assert.ok(rpm > 0.9 * engine.redline, `left gear ${i + 1} at ${rpm.toFixed(0)} rpm`);
+  });
+
+  test(`${kind}: closing the throttle keeps the gear, so the revs fall with the speed`, () => {
+    for (const kmh of [50, 80, 100, 120]) {
+      for (const brake of [0, 0.3]) {
+        const { bike, run } = mount(kind, flat);
+        run(40, { throttle: 1 }, () => bike.speed >= kmh * KMH);
+        run(DRIVE.shiftGap, { throttle: 0, brake }); // a shift may have just begun
+        const { gear } = bike;
+        let rpm = Infinity;
+        run(4, () => {
+          assert.ok(bike.gear <= gear, `${kmh} km/h, brake ${brake}: went up to ${bike.gear}`);
+          if (bike.gear === gear) assert.ok(bike.rpm <= rpm + 1);
+          rpm = bike.gear === gear ? bike.rpm : Infinity;
+          return { throttle: 0, brake };
+        });
+      }
+    }
+  });
+
+  test(`${kind}: opening the throttle after a bend pulls in the gear it is in`, () => {
+    for (const kmh of [50, 80, 100, 120]) {
+      for (const off of [1, 2, 3]) {
+        const { bike, run } = mount(kind, flat);
+        run(40, { throttle: 1 }, () => bike.speed >= kmh * KMH);
+        run(off, { throttle: 0 });
+        const { gear } = bike;
+        run(1, { throttle: 1 }, () => bike.gear > gear);
+        assert.ok(bike.gear <= gear || bike.rpm > 0.8 * engine.redline, `${kmh} km/h, ${off} s off the gas: went up at ${bike.rpm.toFixed(0)} rpm`);
+      }
+    }
+  });
+
+  test(`${kind}: tapping the gas to hold a speed settles in a gear`, () => {
+    for (const [low, high] of [[45, 55], [58, 62], [75, 85]]) {
+      const { bike, run } = mount(kind, flat);
+      let throttle = 1;
+      const tap = () => {
+        if (bike.speed > high * KMH) throttle = 0;
+        if (bike.speed < low * KMH) throttle = 1;
+        return { throttle };
+      };
+      run(20, tap);
+      let shifts = 0;
+      let { gear } = bike;
+      run(40, () => { if (bike.gear !== gear) { shifts++; gear = bike.gear; } return tap(); });
+      assert.ok(shifts <= 2, `${low} to ${high} km/h: ${shifts} shifts`);
+    }
+  });
+}
 
 test('slopes and engine braking change the speed, and a stopped bike stays put on a slope', () => {
   const coast = (grade) => {

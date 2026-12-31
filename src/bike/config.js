@@ -22,17 +22,17 @@ export const BIKES = {
     engine: {
       curve: [[0, 5], [3000, 9.5], [6000, 12.3], [8500, 13.8], [10000, 12.96], [11500, 10], [12000, 0]],
       redline: 11500, idle: 1500, clutch: 5000, braking: 4, shiftTime: 0.16, // estimates
-      reach: [12, 19, 25.5, 31.5, 36.5, 42],
+      reach: [14, 19, 25.5, 31.5, 36.5, 42],
     },
   },
   big: {
     name: 'Kalakian 400', cc: 373, seatHeight: 0.8, // the seat, mass and wheelbase are estimates
-    mass: 187, wheelbase: 1.453, topSpeed: 155 / 3.6, to60: 3.5, // estimates; with 40 PS, 262 kg with the rider and a gear change this model gets no lower than about 3.4
+    mass: 187, wheelbase: 1.453, topSpeed: 155 / 3.6, to60: 3.1, // the top speed is an estimate
     seat: 1.42, brake: 8.5, maxLean: 0.87, cgHeight: 0.62, grip: 1.3, dragArea: 0.52, agility: 0.94, dive: 0.006,
     engine: {
       curve: [[0, 14], [2000, 25], [4500, 32], [7000, 35], [8800, 31.93], [9500, 27], [10000, 0]], // of two published powers, 40 PS
       redline: 9500, idle: 1500, clutch: 5000, braking: 11, shiftTime: 0.12, // estimates
-      reach: [18.5, 26, 32.5, 38, 42.5, 46.5],
+      reach: [17.4, 26, 32.5, 38, 42.5, 46.5],
     },
   },
 };
@@ -45,9 +45,10 @@ export const DRIVE = {
   rolling: 0.016,
   beltRpm: [0.45, 0.8], // share of redline the scooter's belt holds at closed and full throttle
   shiftUp: [0.45, 0.97], // share of redline, closed and full throttle
-  shiftDown: [0.27, 0.6],
+  shiftDown: [0.27, 0.46],
+  easing: 0.7, // below this share of the averaged throttle he is going off the gas
   shiftGap: 0.5, // seconds between shifts
-  loadTime: 2, // seconds of throttle the gearbox averages, so tapping the key does not make it hunt
+  loadTime: [7, 2], // seconds of throttle the gearbox averages, shut and open, so neither tapping the key nor a bend makes it hunt
   rpmTime: 0.06,
 };
 
@@ -88,6 +89,8 @@ export const SUSPENSION = {
   heave: { rate: 20, damping: 0.4 }, // rate in radians per second
   pitch: { rate: 13, damping: 0.6 },
   shake: 0.6, // radians of lean per metre of roughness
+  steepest: 1, // metres up or down per metre ridden, where the ground has a step
+  settle: 2, // m/s it sinks or rises on top of that
 };
 
 export const FALL = {
@@ -105,6 +108,9 @@ export const FALL = {
 export const TOUCH = {
   half: { x: 0.38, z: 1 }, // the bike seen from above
   barrierFall: 3, // m/s into the barrier
+  nudge: 2.2, // m/s against a vehicle or a post, below which his feet hold the bike up
+  room: 0.13, // metres his feet keep from a vehicle: the traffic stops dead for a bike within 0.1
+  walkRound: 0.6, // radians per second he swings it aside while held back
   scrape: 4, // m/s² while rubbing along it
   bounce: 0.25,
 };
