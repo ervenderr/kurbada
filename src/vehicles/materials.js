@@ -31,12 +31,15 @@ export const GLASS = {
 };
 
 
-// Vertex data: surface = roughness, metal, glow; info = tint, lamp, and the axle's y and z for parts that spin.
-// Instance data: aPaint, aCloth, and aState = wheel angle, brake lights 0..1, blinkers 0..1.
+// Vertex data: surface = roughness, metal, glow; info = tint, lamp (-1 on a number plate), and the axle's y and z for parts that spin.
+// Instance data: aPaint, aCloth, and aState = wheel angle, brake lights 0..1, blinkers 0..1, and aPlate = which number.
 const VERTEX = [
-  ['common', `attribute vec3 surface; attribute vec4 info; attribute vec3 aPaint; attribute vec3 aCloth; attribute vec3 aState;
+  ['common', `attribute vec3 surface; attribute vec4 info; attribute vec3 aPaint; attribute vec3 aCloth; attribute vec3 aState; attribute vec3 aPlate;
 varying vec3 vSurface; varying float vPaint;
 vec2 roll(vec2 p) { float c = cos(aState.x); float s = sin(aState.x); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }`],
+  ['uv_vertex', `#ifdef USE_MAP
+if (info.y < -0.5) vMapUv += aPlate.xy;
+#endif`],
   ['beginnormal_vertex', 'if (info.z > 0.0) objectNormal.yz = roll(objectNormal.yz);'],
   ['begin_vertex', `if (info.z > 0.0) transformed.yz = info.zw + roll(transformed.yz - info.zw);
 vSurface = surface;
@@ -44,7 +47,18 @@ vPaint = 1.0 - step(0.5, abs(info.x - 1.0));
 if (info.y > 1.5) vSurface.z *= aState.z; else if (info.y > 0.5) vSurface.z *= 0.5 + 3.5 * aState.y;`],
   ['color_vertex', 'if (info.x > 1.5) vColor.rgb *= aCloth; else if (info.x > 0.5) vColor.rgb *= aPaint;'],
 ];
+// The sky map is open down to the horizon, but this road runs between hills: near level, vehicles mirror those instead.
+// Kept dark, or the sides seen from behind would lose their paint colour in the reflection.
+const HILLS = ['lights_fragment_maps', `{
+  float up = transformDirectionByInverseViewMatrix(reflect(-geometryViewDir, geometryNormal), viewMatrix).y;
+  vec3 around = mix(vec3(0.075, 0.08, 0.065), vec3(1.0), smoothstep(0.05, 0.5, up));
+  radiance *= around;
+#ifdef USE_CLEARCOAT
+  clearcoatRadiance *= around;
+#endif
+}`];
 const FRAGMENT = [
+  HILLS,
   ['common', 'varying vec3 vSurface; varying float vPaint;'],
   ['roughnessmap_fragment', 'roughnessFactor = vSurface.x;'],
   ['metalnessmap_fragment', 'metalnessFactor = vSurface.y;'],
@@ -78,9 +92,10 @@ export function bodyMaterial(kind, gloss) {
   const material = gloss ? new THREE.MeshPhysicalMaterial({ ...base, clearcoat: 1, clearcoatRoughness: 0.04 }) : new THREE.MeshStandardMaterial(base);
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = patchShader(shader.vertexShader, VERTEX);
-    shader.fragmentShader = patchShader(shader.fragmentShader, gloss ? [...FRAGMENT, ['lights_physical_fragment', 'material.clearcoat *= vPaint;']] : FRAGMENT);
+    shader.fragmentShader = patchShader(shader.fragmentShader, gloss ? [...FRAGMENT, ['lights_physical_fragment', 'material.clearcoat *= vPaint * 0.6;']] : FRAGMENT);
   };
   material.customProgramCacheKey = () => `vehicle-${gloss}`;
   return material;
 }
 export const glassMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 0.03, metalness: 0, envMapIntensity: 1.8 });
+glassMaterial.onBeforeCompile = (shader) => { shader.fragmentShader = patchShader(shader.fragmentShader, [HILLS]); };

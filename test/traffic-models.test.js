@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bake } from '../src/vehicles/bake.js';
 import { VEHICLES } from '../src/vehicles/config.js';
+import { RECTS, plateShift } from '../src/vehicles/decals.js';
 import { KINDS } from '../src/traffic/config.js';
 
 test('every model stands on the ground, fits its collision box and gets cheaper with distance', () => {
@@ -17,5 +18,17 @@ test('every model stands on the ground, fits its collision box and gets cheaper 
       return body.index.count / 3;
     });
     assert.ok(sizes[0] < 42000 && sizes[1] < 9000 && sizes[2] < 120, `${model}: ${sizes}`);
+  }
+});
+
+test('number plates differ from vehicle to vehicle and stay inside the sign texture', () => {
+  for (const [model, { sign }] of Object.entries(VEHICLES)) {
+    const { info, uv } = bake(model, 0).body.attributes;
+    const on = [...Array(info.count).keys()].filter((i) => info.getY(i) === -1);
+    assert.ok(on.length >= 4, `${model} has no plate`);
+    const { plates: [, across, down] } = RECTS[sign];
+    const shifts = Array.from({ length: across * down }, (_, n) => plateShift(sign, n));
+    assert.equal(new Set(shifts.map(String)).size, shifts.length);
+    for (const [du, dv] of shifts) for (const i of on) assert.ok(uv.getX(i) + du <= 1 && uv.getY(i) + dv >= 0, model);
   }
 });

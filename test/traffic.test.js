@@ -199,3 +199,96 @@ test('clear empties a stretch, a jump fills the road again, and close passes are
   for (let i = 0; i < 3 * MINUTE; i++) world.step();
   assert.ok(passes.length && passes.every(({ id, gap }) => id > 0 && gap >= 0 && gap < 1.5));
 });
+
+test('nobody vanishes in view at either end of the road, and it stays busy up to the finish', () => {
+  for (const [s, seed] of [[9000, 5], [9000, 6], [20, 1]]) {
+    const world = ride(seed, { s, stops: false });
+    const { list, sim } = world.ctx.traffic;
+    world.step();
+    let before = [...list];
+    let least = Infinity;
+    for (let i = 0; i < 75 / STEP.dt && world.bike.s < route.length - 40; i++) {
+      world.step();
+      least = Math.min(least, list.length);
+      for (const v of before) {
+        if (!v.gone) continue;
+        const { x, z } = v.position;
+        const { position: eye } = sim.player;
+        if (Math.hypot(x - eye.x, z - eye.z) > 595) continue;
+        assert.ok(!sim.guide.inView({ ...eye, y: eye.y + 1.4 }, { x, y: v.position.y + 1.5, z }), `a ${v.kind} vanished ${(v.s - world.bike.s).toFixed(0)} m away in plain view`);
+      }
+      before = [...list];
+    }
+    assert.ok(least >= 30, `down to ${least} vehicles`);
+  }
+});
+
+// A player standing still at `s`, and only the vehicles the test puts there.
+function standing(s, offset = 1.75) {
+  const sim = createSim({ route, random: () => 0.5 });
+  const { x, y, z, yaw } = route.place(s, offset);
+  Object.assign(sim.player, { s, offset, lat: offset, goal: offset, yaw });
+  Object.assign(sim.player.position, { x, y, z });
+  const run = (seconds, mine) => {
+    for (let i = 0; i < seconds / STEP.dt; i++) {
+      for (const v of [...sim.list]) if (!mine.includes(v)) sim.clear(v.s, 0.01);
+      sim.step(STEP.dt);
+    }
+  };
+  return { sim, run };
+}
+
+test('a motorcycle right behind a stopped player goes round on the side it can reach', () => {
+  const { sim, run } = standing(4196);
+  const bike = sim.add({ kind: 'motorcycle', s: 4196 - 2.4, dir: 1, speed: 0, lane: 3.07, force: true });
+  bike.cruise = 2.45;
+  run(25, [bike]);
+  assert.ok(bike.s > 4200, `still ${(4196 - bike.s).toFixed(1)} m behind, at ${bike.lat.toFixed(2)}`);
+});
+
+test('oncoming traffic keeps flowing past a car that waits over the centre line', () => {
+  const { sim, run } = standing(3720);
+  const waiting = sim.add({ kind: 'sedan', s: 3714, dir: 1, speed: 0, lane: 1.75, force: true });
+  Object.assign(waiting, { hold: true, cruise: 0.3, lat: 0.3, goal: 0.3 });
+  waiting.pass = { over: sim.player, lat: 0.3, side: 1, trust: 1, abort: false, wait: true, since: 0 };
+  const coming = [0, 1, 2].map((i) => sim.add({ kind: ['jeepney', 'pickup', 'sedan'][i], s: 3760 + i * 25, dir: -1, speed: 5, force: true }));
+  run(25, [waiting, ...coming]);
+  assert.ok(coming.every((v) => v.s < 3700), `oncoming at ${coming.map((v) => (v.s - 3714).toFixed(0))} m from the car`);
+});
+
+test('oncoming drivers leave a bus the room to finish going round a stopped player', () => {
+  const { sim, run } = standing(1190);
+  const bus = sim.add({ kind: 'bus', s: 1184, dir: 1, speed: 1.5, lane: 1.8, force: true });
+  Object.assign(bus, { lat: -1.2, goal: -1.2, nextStop: 1e6 });
+  bus.pass = { over: sim.player, lat: -1.2, side: 1, trust: 0.25, abort: false, wait: false, since: 3, encroaches: true };
+  const coming = ['suv', 'motorcycle', 'motorcycle', 'truck'].map((kind, i) => sim.add({ kind, s: 1245 + i * 16, dir: -1, speed: 6, force: true }));
+  run(45, [bus, ...coming]);
+  assert.ok(bus.s > 1210, `the bus is still at ${(bus.s - 1190).toFixed(1)} m`);
+  assert.ok(coming.every((v) => v.s < 1180), `oncoming at ${coming.map((v) => (v.s - 1190).toFixed(0))} m`);
+});
+
+test('nobody stays behind a slow player with a clear road, and all keep off the barrier', () => {
+  const RAIL = 5.215;
+  for (const seed of [555, 7919 * 2, 7919 * 7]) {
+    const world = ride(seed, { s: 2000, kmh: 20, stops: false });
+    const { list } = world.ctx.traffic;
+    const behind = new Map();
+    for (let i = 0; i < 5 * MINUTE; i++) {
+      world.step();
+      for (const v of list) {
+        const gap = world.bike.s - v.s;
+        if (v.kind === 'motorcycle' && v.dir > 0 && gap > 0 && gap < 30) {
+          behind.set(v.id, (behind.get(v.id) ?? 0) + STEP.dt);
+          assert.ok(behind.get(v.id) < 90, `motorcycle ${v.id} still behind after 90 s`);
+        }
+        if (i % 6 || Math.abs(v.offset) + v.wide < 4.8 || v.s < 0 || v.s > route.length) continue;
+        for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+          const px = v.position.x + Math.sin(v.yaw) * v.half.z * z - Math.cos(v.yaw) * v.half.x * x;
+          const pz = v.position.z + Math.cos(v.yaw) * v.half.z * z + Math.sin(v.yaw) * v.half.x * x;
+          const at = route.project(px, pz, v.s, 20);
+          if (at) assert.ok(Math.abs(at.offset) < RAIL, `a ${v.kind} is ${(Math.abs(at.offset) - RAIL).toFixed(2)} m into the barrier at ${v.s.toFixed(0)} m`);
+        }
+      }
+    }
+  }
+});

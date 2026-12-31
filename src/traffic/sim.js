@@ -1,15 +1,18 @@
 // The vehicles on the road round the player: where they appear, how they move and when they leave. No drawing here.
 import { GRAVITY } from '../config.js';
 import { VEHICLES } from '../vehicles/config.js';
+import { plateShift } from '../vehicles/decals.js';
 import { overlaps } from './boxes.js';
 import { CLOTHES, KINDS, PAINTS, PLAYER, TRAFFIC } from './config.js';
 import { createDriver } from './driver.js';
 import { createGuide } from './guide.js';
+import { createRoad } from './road.js';
 
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 
 export function createSim({ route, random, horn = () => {} }) {
-  const guide = createGuide(route);
+  const road = createRoad(route);
+  const guide = createGuide(road);
   guide.length = route.length;
   const say = (v) => {
     if (v.quiet > 0) return;
@@ -26,7 +29,9 @@ export function createSim({ route, random, horn = () => {} }) {
   const a = {};
   const b = {};
   let nextId = 1;
+  const plated = {}; // number plates given out, by kind of sign
   let sinceSpawn = 0;
+  let turn = 0;
 
   const span = ([lo, hi]) => lo + (hi - lo) * random();
   const choose = (all) => all[Math.floor(random() * all.length)];
@@ -41,27 +46,30 @@ export function createSim({ route, random, horn = () => {} }) {
   function place(v) {
     v.offset = v.lat * v.dir;
     v.vel = v.speed * v.dir;
-    route.place(v.s, v.offset, from);
+    road.place(v.s, v.offset, from);
     const reach = v.half.z * 0.6;
-    const front = route.at(v.s + reach * v.dir, a).y;
-    const back = route.at(v.s - reach * v.dir, b).y;
+    const front = road.at(v.s + reach * v.dir, a).y;
+    const back = road.at(v.s - reach * v.dir, b).y;
     v.position.x = from.x;
     v.position.y = (front + back) / 2;
     v.position.z = from.z;
     v.pitch = Math.atan((front - back) / (2 * reach));
     v.yaw = from.yaw + (v.dir < 0 ? Math.PI : 0) - v.turn;
     v.curve = from.curvature * v.dir;
-    v.wide = v.half.x + (v.half.z ** 2 * Math.abs(v.curve)) / 2 + v.half.z * Math.abs(Math.sin(v.turn)) * 0.8;
+    v.slim = v.half.x + (v.half.z ** 2 * Math.abs(v.curve)) / 2; // room it takes going straight on
+    v.wide = v.slim + v.half.z * Math.abs(Math.sin(v.turn)) * 0.8;
   }
 
   function make({ kind, model = weighted(KINDS[kind].models), s, dir, want = span(KINDS[kind].speed), lane = span(KINDS[kind].lane) }) {
     const k = KINDS[kind];
+    const { sign } = VEHICLES[model];
+    plated[sign] = (plated[sign] ?? 0) + 1;
     const v = {
       id: nextId++, kind, model, s, dir, want, cruise: lane, lat: lane, goal: lane, latSpeed: 0, turn: 0, speed: 0, vel: 0, offset: 0, accel: 0,
-      half: VEHICLES[model].half, wide: VEHICLES[model].half.x, position: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0, lean: 0, curve: 0, wheel: random() * 6, still: 0,
-      lead: null, meet: null, pass: null, stop: null, hold: false, evading: false, gone: false, tight: false, held: 0, quiet: 0, think: random() * 0.12, span,
+      half: VEHICLES[model].half, wide: VEHICLES[model].half.x, slim: VEHICLES[model].half.x, position: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0, lean: 0, curve: 0, wheel: random() * 6, still: 0,
+      lead: null, meet: null, yields: null, pass: null, stop: null, hold: false, evading: false, gone: false, tight: false, held: 0, quiet: 0, think: random() * 0.12, span,
       nextStop: k.stops ? s + dir * span(k.stops[0]) : 0,
-      paint: choose(PAINTS[kind] ?? PAINTS.car), cloth: choose(CLOTHES), lights: [0, 0, 0], level: 2,
+      paint: choose(PAINTS[kind] ?? PAINTS.car), cloth: choose(CLOTHES), plate: plateShift(sign, plated[sign]), lights: [0, 0, 0], level: 2,
       before: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, lean: 0, wheel: 0 }, view: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, lean: 0 },
     };
     place(v);
@@ -72,7 +80,7 @@ export function createSim({ route, random, horn = () => {} }) {
 
   // Room for a new vehicle: nobody on its side close enough to have to brake, nobody on the other side near it.
   function fits(v) {
-    if (v.s < 8 || v.s > route.length - 8) return false;
+    if (v.s < road.from + 8 || v.s > road.to - 8) return false;
     for (const o of everyone) {
       const gap = Math.abs(o.s - v.s) - o.half.z - v.half.z;
       if (gap < (o.dir === v.dir ? 6 + 1.4 * Math.max(o.speed, v.speed) * (o.kind === 'motorcycle' && v.kind === 'motorcycle' ? 0.4 : 1) : o.pass ? 90 : 2)) return false;
@@ -80,10 +88,11 @@ export function createSim({ route, random, horn = () => {} }) {
     return true;
   }
 
-  function add(options) {
+  // `allowed` has the last word on a vehicle that is about to appear.
+  function add(options, allowed = () => true) {
     const v = make(options);
     v.speed = options.speed ?? Math.min(v.want, guide.bendSpeed(v.kind, v.s, v.dir)) * 0.95 * guide.slopeFactor(v.kind, v.s, v.dir);
-    if (!options.force && !fits(v)) return null;
+    if (!options.force && (!fits(v) || !allowed(v))) return null;
     place(v);
     remember(v);
     list.push(v);
@@ -96,16 +105,21 @@ export function createSim({ route, random, horn = () => {} }) {
     const count = Math.round(span(TRAFFIC.group.size));
     for (let i = 1; i <= count && list.length < TRAFFIC.capacity; i++) {
       const s = leader.s - leader.dir * i * TRAFFIC.group.spacing;
-      if (allowed(s)) add({ kind: 'motorcycle', model: random() < 0.7 ? 'sport' : undefined, s, dir: leader.dir, want: leader.want, lane: i % 2 ? 1.35 : 2.4 });
+      add({ kind: 'motorcycle', model: random() < 0.7 ? 'sport' : undefined, s, dir: leader.dir, want: leader.want, lane: i % 2 ? 1.35 : 2.4 }, allowed);
     }
   }
-  function addSome(options, allowed = () => true) {
-    const v = add({ kind: weighted(shares), ...options });
+  function addSome(options, allowed) {
+    const v = add({ kind: weighted(shares), ...options }, allowed);
     if (v?.model === 'sport' && random() < TRAFFIC.group.chance) addGroup(v, allowed);
     return v;
   }
 
-  const hidden = (s) => guide.apart(player.s, s) > TRAFFIC.tooFar || !guide.inView(player.s, s);
+  // Out of the player's sight: too far to notice, or all of it behind the ground.
+  function hidden(v) {
+    const { x, y, z } = player.position;
+    if (Math.hypot(v.position.x - x, v.position.z - z) > TRAFFIC.tooFar) return true;
+    return !guide.inView({ x, y: y + PLAYER.eye, z }, { x: v.position.x, y: v.position.y + VEHICLES[v.model].height, z: v.position.z });
+  }
 
   // One attempt to bring somebody in, out of the player's sight.
   function spawn() {
@@ -115,11 +129,10 @@ export function createSim({ route, random, horn = () => {} }) {
     const bikes = list.filter((v) => v.kind === 'motorcycle').length;
     const kind = bikes < list.length * KINDS.motorcycle.share ? 'motorcycle' : weighted(shares);
     const usual = ((KINDS[kind].speed[0] + KINDS[kind].speed[1]) / 2) * 0.85;
-    const fromBehind = dir > 0 && player.s > TRAFFIC.behind * 0.8 && usual + (random() - 0.5) * 4 > player.speed;
+    const fromBehind = dir > 0 && usual + (random() - 0.5) * 4 > player.speed;
     const s = fromBehind ? player.s - TRAFFIC.behind * (0.85 + 0.2 * random()) : player.s + TRAFFIC.ahead * (0.9 + 0.2 * random());
-    if (s < route.length - 8) return hidden(s) && addSome({ kind, s, dir }, hidden);
-    const near = player.s + 260 + random() * (route.length - player.s - 260); // the road ends: use any hidden place left
-    return near < route.length - 8 && hidden(near) && addSome({ kind, s: near, dir }, hidden);
+    if (s < road.to - 8) return addSome({ kind, s, dir }, hidden);
+    return addSome({ kind, s: player.s + 260 + random() * (road.to - player.s - 260), dir }, hidden); // the road ends: any hidden place left
   }
 
   function remove(i) {
@@ -127,14 +140,16 @@ export function createSim({ route, random, horn = () => {} }) {
     list.splice(i, 1);
   }
 
+  // Looks at one vehicle a step, because looking whether the player can see it is slow.
   function leave() {
-    for (let i = list.length - 1; i >= 0; i--) {
-      const v = list[i];
-      const rel = v.s - player.s;
-      const out = rel > TRAFFIC.ahead + TRAFFIC.leeway || rel < -TRAFFIC.behind - TRAFFIC.leeway;
-      const ended = (v.dir > 0 ? route.length - v.s : v.s) < 4;
-      if (ended || ((out || v.still > TRAFFIC.giveUp) && hidden(v.s))) remove(i);
-    }
+    turn = (turn + 1) % Math.max(1, list.length);
+    const v = list[turn];
+    if (!v) return;
+    const rel = v.s - player.s;
+    const out = rel > TRAFFIC.ahead + TRAFFIC.leeway || rel < -TRAFFIC.behind - TRAFFIC.leeway;
+    const ended = (v.dir > 0 ? road.to - v.s : v.s - road.from) < TRAFFIC.roadEnd;
+    if (ended) v.hold = true; // stands there until nobody is looking
+    if ((out || ended || v.still > TRAFFIC.giveUp) && hidden(v)) remove(turn);
   }
 
   function refreshEveryone() {
@@ -149,7 +164,7 @@ export function createSim({ route, random, horn = () => {} }) {
     for (let tries = 0; tries < 400 && list.length < TRAFFIC.count; tries++) {
       const rel = -TRAFFIC.behind + random() * (TRAFFIC.behind + TRAFFIC.ahead);
       const quiet = (r) => r > -TRAFFIC.quietBehind && r < TRAFFIC.quietAhead;
-      if (!quiet(rel)) addSome({ s: player.s + rel, dir: random() < 0.5 ? 1 : -1 }, (s) => !quiet(s - player.s));
+      if (!quiet(rel)) addSome({ s: player.s + rel, dir: random() < 0.5 ? 1 : -1 }, (v) => !quiet(v.s - player.s));
     }
   }
 
@@ -212,12 +227,12 @@ export function createSim({ route, random, horn = () => {} }) {
     for (const v of list) remember(v);
     for (const v of list) drive(v, everyone, dt);
     for (const v of list) move(v, dt);
-    sinceSpawn += dt;
-    if (sinceSpawn < TRAFFIC.spawnEvery) return;
-    sinceSpawn = 0;
     leave();
+    sinceSpawn += dt;
+    if (sinceSpawn < TRAFFIC.spawnEvery || list.length >= TRAFFIC.count) return;
+    sinceSpawn = 0;
     refreshEveryone();
-    if (list.length < TRAFFIC.count) spawn();
+    spawn();
   }
 
   return { list, player, guide, stats, add, clear, rebuild, step };

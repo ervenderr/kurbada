@@ -5,7 +5,7 @@ import { bake, materialsOf } from '../vehicles/bake.js';
 import { LEVELS } from './config.js';
 
 const FAR_BIKE = 'underbone'; // far away every motorcycle is the same few boxes
-const PER_INSTANCE = [['aPaint', 'paint'], ['aCloth', 'cloth'], ['aState', 'lights']];
+const PER_INSTANCE = [['aPaint', 'paint'], ['aCloth', 'cloth'], ['aState', 'lights'], ['aPlate', 'plate']];
 
 function instanced(model, level, capacity) {
   const { body, glass } = bake(model, level);

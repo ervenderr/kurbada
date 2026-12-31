@@ -3,15 +3,17 @@ import { KINDS } from './config.js';
 
 const STEP = 4; // metres between stored values
 const LOOK = { step: 10, max: 420, off: 8, rise: 1.1 }; // sight ends where the road strays this far from a straight line
+const SIGHT_STEP = 3; // metres between looks at the ground along a line of sight
 const SMOOTH = 5; // stored values either side for the slope
 
-export function createGuide(route) {
-  const n = Math.ceil(route.length / STEP) + 1;
+export function createGuide(road) {
+  const { from, to } = road;
+  const n = Math.ceil((to - from) / STEP) + 1;
   const p = {};
   const bend = new Float32Array(n);
   const height = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    route.at(i * STEP, p);
+    road.at(from + i * STEP, p);
     bend[i] = Math.abs(p.curvature);
     height[i] = p.y;
   }
@@ -29,10 +31,10 @@ export function createGuide(route) {
     for (let i = 1; i < n; i++) back[i] = Math.min(back[i], Math.sqrt(back[i - 1] ** 2 + 2 * brake * 0.7 * STEP));
     speeds[kind] = { 1: forwards, [-1]: back };
   }
-  const index = (s) => Math.max(0, Math.min(n - 1, Math.round(s / STEP)));
+  const index = (s) => Math.max(0, Math.min(n - 1, Math.round((s - from) / STEP)));
 
-  const m = Math.ceil(route.length / LOOK.step) + 1;
-  const points = Array.from({ length: m }, (_, i) => { const q = route.at(i * LOOK.step); return [q.x, q.y, q.z]; });
+  const m = Math.ceil((to - from) / LOOK.step) + 1;
+  const points = Array.from({ length: m }, (_, i) => { const q = road.at(from + i * LOOK.step); return [q.x, q.y, q.z]; });
   function seen(i, d) {
     let far = 1;
     for (let j = 2; j <= LOOK.max / LOOK.step; j++) {
@@ -53,11 +55,9 @@ export function createGuide(route) {
   }
   const sights = { 1: points.map((_, i) => seen(i, 1)), [-1]: points.map((_, i) => seen(i, -1)) };
 
-  const eye = {};
-  const target = {};
   return {
     // Metres of road in clear view from `s`, looking the way `dir` goes.
-    sight: (s, dir) => sights[dir][Math.max(0, Math.min(m - 1, Math.round(s / LOOK.step)))],
+    sight: (s, dir) => sights[dir][Math.max(0, Math.min(m - 1, Math.round((s - from) / LOOK.step)))],
     bendSpeed: (kind, s, dir) => speeds[kind][dir][index(s)],
     // 1 on the flat, less on slopes.
     slopeFactor(kind, s, dir) {
@@ -66,21 +66,13 @@ export function createGuide(route) {
     },
     bend: (s) => bend[index(s)],
     slope: (s) => slope[index(s)],
-    // Straight-line distance between two places on the road.
-    apart(a, b) {
-      route.at(a, eye);
-      route.at(b, target);
-      return Math.hypot(eye.x - target.x, eye.y - target.y, eye.z - target.z);
-    },
-    // Whether bare ground leaves a clear line between two places on the road. Costs about 0.1 ms: not for every frame.
+    // Whether bare ground leaves a clear line between two points { x, y, z } in the air.
     inView(a, b) {
-      const d = this.apart(a, b);
-      const steps = Math.ceil(d / 12);
+      const [dx, dy, dz] = [b.x - a.x, b.y - a.y, b.z - a.z];
+      const steps = Math.ceil(Math.hypot(dx, dz) / SIGHT_STEP);
       for (let i = 1; i < steps; i++) {
         const t = i / steps;
-        if (t * d < 8 || (1 - t) * d < 8) continue;
-        const ground = route.groundHeight(eye.x + (target.x - eye.x) * t, eye.z + (target.z - eye.z) * t);
-        if (ground > eye.y + (target.y - eye.y) * t + 1.7) return false;
+        if (road.groundHeight(a.x + dx * t, a.z + dz * t) > a.y + dy * t) return false;
       }
       return true;
     },
