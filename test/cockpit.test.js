@@ -157,6 +157,45 @@ test('a restart elsewhere cuts to the new place at once', () => {
   assert.ok(between(yawOf(camera), bike.view.yaw) < 0.02);
 });
 
+test('the reset key moves the eyes to the bike at once, on the road and in the view from behind', () => {
+  for (const mode of ['rider', 'chase']) for (const [offset, turned] of [[-2.4, 0], [4.2, 0], [1.4, 0], [1.75, 2]]) {
+    const { bike, cockpit, camera, frame, press } = setup();
+    bike.reset(4100, offset);
+    if (mode === 'chase') press('camera');
+    for (let i = 0; i < 120; i++) frame();
+    bike.yaw += turned;
+    bike.speed = 11;
+    for (let i = 0; i < 10; i++) frame();
+    press('reset');
+    frame();
+    assert.equal(bike.speed, 0);
+    assert.equal(cockpit.mode, mode);
+    const at = camera.position.clone();
+    if (turned) assert.ok(between(yawOf(camera), bike.view.yaw) < 0.1, 'still looks the old way');
+    for (let i = 0; i < 180; i++) frame();
+    const off = at.distanceTo(camera.position);
+    assert.ok(off < 0.1, `${mode}, from offset ${offset}: ${off.toFixed(2)} m from where it settles`);
+  }
+});
+
+test('the trip meter counts metres ridden, not the place on the road, and starts again after the finish', () => {
+  const { ctx, bike, cockpit, frame } = setup();
+  bike.reset(5000);
+  frame();
+  assert.equal(cockpit.ridden, 0);
+  ctx.input.throttle = 1;
+  for (let i = 0; i < 60 * 5; i++) frame();
+  const metres = bike.s - 5000;
+  assert.ok(metres > 20 && Math.abs(cockpit.ridden - metres) < 1.5, `${cockpit.ridden.toFixed(1)} m for ${metres.toFixed(1)} m`);
+  bike.reset(8000);
+  frame();
+  assert.ok(cockpit.ridden < metres + 1.5);
+  for (const state of ['menu', 'riding']) ctx.events.emit('state', { state });
+  assert.ok(cockpit.ridden > 20, 'a pause must keep it');
+  for (const state of ['finished', 'riding']) ctx.events.emit('state', { state });
+  assert.equal(cockpit.ridden, 0);
+});
+
 test('choosing a bike moves the eyes without an update, as behind the menu', () => {
   const { bike, camera } = setup('scooter');
   bike.choose('big');
@@ -252,7 +291,8 @@ for (const [kind, real] of Object.entries(REAL)) {
 
 test('gauges read the bike and are redrawn only when a shown value changes', () => {
   const bike = { kind: 'big', speed: 25, rpm: 5500, gear: 4, s: 1000 };
-  assert.deepEqual(readout(bike), { speed: 90, rpm: 20, gear: 4, fuel: 7, trip: 10 });
+  assert.deepEqual(readout(bike, 1000), { speed: 90, rpm: 20, gear: 4, fuel: 7, trip: 10 });
+  assert.equal(readout({ ...bike, s: 5000 }, 0).trip, 0); // nothing ridden yet
   assert.equal(readout({ ...bike, rpm: 99999 }).rpm, 40);
   let drawn = 0;
   const show = onChange(() => drawn++);

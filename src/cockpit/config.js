@@ -20,7 +20,8 @@ export const CAMERA = {
   look: { mouse: 0.0022, pad: 1.5, yaw: 1.7, up: 0.6, down: 0.85, hold: 0.7, back: 3.5 },
   fall: { height: 0.42, aside: 0.95, behind: 0.5, roll: 0.8, pitch: -0.1, rate: 7.5 },
   jump: 45, // metres between two frames that mean a restart elsewhere: the view cuts there at once
-  step: 0.5, // metres of a smaller one, such as the reset key: the view glides there
+  step: 0.2, // metres more than it can ride: a smaller one, such as the reset key
+  turned: 0.5, // radians the reset key turns the bike by after which the view cuts instead of turning along
   twist: 1.2, // rad/s the turn rate changes by in one frame only when knocked or reset, which glides too
   glide: [0.9, 0.02], // seconds, and more per metre: a fall can end far from the lane
   clear: 0.35, // metres a glide stays above the ground
