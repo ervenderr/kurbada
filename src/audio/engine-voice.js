@@ -74,7 +74,7 @@ export function createEngineVoice({ blow, pipe, muffle, body, intake, thin, bite
       let sound = inPipe * 0.55;
       for (const [ring, gain] of rings) sound += ring(inPipe) * gain;
       const gulp = Math.max(0, Math.sin(TAU * phase)) ** 2;
-      sound += airbox(inPipe + gulp * hiss * 1.5) * intake[1] * pull * (0.2 + share * share);
+      sound += airbox(inPipe + gulp * hiss * 0.6) * intake[1] * pull * (0.2 + share * share);
       // the silencer: lets more edge through the harder and faster the engine works
       const strain = pull * share * share;
       const w = (TAU * muffle * (1 + scream * strain + 2 * surge)) / rate;
@@ -85,7 +85,7 @@ export function createEngineVoice({ blow, pipe, muffle, body, intake, thin, bite
       belt = (belt + (road * whirr[0]) / rate) % 1;
       slip += (hiss - slip) * flutter;
       const machine = tick(hiss * tap) * rattle * (0.5 + share) + Math.sin(TAU * phase * whine[0]) * whine[1] * share
-        + Math.sin(TAU * belt) * (1 + 6 * slip) * whirr[1] * Math.min(1, road / 15);
+        + Math.sin(TAU * belt) * (1 + 30 * slip) * whirr[1] * Math.min(1, road / 15);
       target[i] = Math.tanh(((out - rumble) * (0.75 + 0.25 * pull) + machine) * 1.3) * level * (1.25 - 0.25 * share);
     }
   };
