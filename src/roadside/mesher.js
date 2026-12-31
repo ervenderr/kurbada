@@ -42,6 +42,7 @@ export function createMesher() {
   const color = numbers(Float32Array);
   const look = numbers(Float32Array); // layer, roughness, metalness
   const index = numbers(Uint32Array);
+  const bright = numbers(Uint32Array); // faces that throw no shadow, stored last
   const base = new THREE.Matrix4();
   const local = new THREE.Matrix4();
   const v = new THREE.Vector3();
@@ -129,7 +130,8 @@ export function createMesher() {
       return m;
     },
     // Joins rows of world points into a skin, for things that follow the road. Each point is [x, y, z, nx, ny, nz, across].
-    ribbon(rows, rest = {}) {
+    ribbon(rows, { casts = true, ...rest } = {}) {
+      const faces = casts ? index : bright;
       const s = style(rest);
       base.identity();
       let length = 0;
@@ -138,20 +140,24 @@ export function createMesher() {
         if (i) length += Math.hypot(row[0][0] - rows[i - 1][0][0], row[0][2] - rows[i - 1][0][2]);
         const start = position.length / 3;
         for (const [x, y, z, nx, ny, nz, across] of row) vertex(x, y, z, nx, ny, nz, length / s.metres, across / s.metres, s, base);
-        if (before >= 0) for (let k = 0; k < row.length - 1; k++) index.push(before + k, start + k, before + k + 1, start + k, start + k + 1, before + k + 1);
+        if (before >= 0) for (let k = 0; k < row.length - 1; k++) faces.push(before + k, before + k + 1, start + k, start + k, before + k + 1, start + k + 1);
         before = start;
       });
       return m;
     },
-    get empty() { return !index.length; },
-    get triangles() { return index.length / 3; },
+    get empty() { return !index.length && !bright.length; },
+    get triangles() { return (index.length + bright.length) / 3; },
     *done() {
       const g = new THREE.BufferGeometry();
       for (const [name, data, size] of [['position', position, 3], ['normal', normal, 3], ['uv', uv, 2], ['color', color, 3], ['look', look, 3]]) {
         g.setAttribute(name, new THREE.BufferAttribute(data.done(), size));
         yield;
       }
-      g.setIndex(new THREE.BufferAttribute(index.done(), 1));
+      const faces = new Uint32Array(index.length + bright.length);
+      faces.set(index.done());
+      faces.set(bright.done(), index.length);
+      g.setIndex(new THREE.BufferAttribute(faces, 1));
+      g.userData.casting = index.length;
       yield;
       g.computeBoundingSphere();
       return g;

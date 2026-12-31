@@ -6,6 +6,7 @@ import { bunting, raise } from './buildings.js';
 import { createFoliage, loadLeaves } from './foliage.js';
 import { barrier, pole, post, wires } from './furniture.js';
 import { hillForest } from './hills.js';
+import { leadIn } from './lead.js';
 import { createMesher, loadSurfaces } from './mesher.js';
 import { createPlan } from './plan.js';
 import { PLANTS } from './plants.js';
@@ -54,6 +55,10 @@ export function* construct(route, plan, { index, from, to }) {
   return { solid, signs, lines };
 }
 
+// Where the plants are drawn around. Not the bike's smoothed `view`: that is only set after the roadside's first update,
+// and the picture behind the menu never gets a second one.
+export const viewer = ({ bike, camera }) => bike?.position ?? camera.position;
+
 export async function create(ctx) {
   const { route, scene, streamer, renderer } = ctx;
   const plan = createPlan(route);
@@ -72,6 +77,7 @@ export async function create(ctx) {
     scene.add(Object.assign(step.value, { name: 'hills' }));
   }
 
+  const outside = leadIn(route);
   const details = new Map(); // chunk index -> meshes only drawn near enough to read
   streamer.add({
     name: 'roadside',
@@ -85,10 +91,14 @@ export async function create(ctx) {
         object.add(mesh);
         return mesh;
       };
-      const garden = yield* scatter(route, plan, chunk);
+      const gardens = [yield* scatter(route, plan, chunk)];
+      for (const piece of outside.pieces(chunk)) {
+        yield;
+        gardens.push(yield* scatter(outside.route, plan, piece));
+      }
       yield;
       const seen = new Map();
-      const distant = garden.list.filter(({ name }) => {
+      const distant = gardens.flatMap(({ list }) => list).filter(({ name }) => {
         const { far = 1 } = PLANTS[name];
         const n = (seen.get(name) ?? -1) + 1;
         seen.set(name, n);
@@ -104,17 +114,21 @@ export async function create(ctx) {
       yield;
       const { solid, signs, lines } = yield* construct(route, plan, chunk);
       const built = solid.empty ? null : add(yield* solid.done(), solidMaterial);
+      if (built) {
+        built.onBeforeShadow = () => built.geometry.setDrawRange(0, built.geometry.userData.casting);
+        built.onAfterShadow = () => built.geometry.setDrawRange(0, Infinity);
+      }
       yield;
       const small = []; // not worth a draw call from far away
       if (!signs.empty) small.push(add(yield* signs.done(), signMaterial));
       if (lines.length) small.push(add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)), wireMaterial, THREE.LineSegments));
       details.set(chunk.index, small);
-      foliage.plant(garden);
+      for (const garden of gardens) foliage.plant(garden);
       return {
         object,
         setNear(on) { if (built) built.castShadow = on; },
         dispose() {
-          foliage.remove(garden);
+          for (const garden of gardens) foliage.remove(garden);
           details.delete(chunk.index);
           for (const geometry of made) geometry.dispose();
         },
@@ -123,7 +137,7 @@ export async function create(ctx) {
   });
   return {
     update(dt) {
-      foliage.update(dt, ctx.bike?.view.position ?? ctx.camera.position);
+      foliage.update(dt, viewer(ctx));
       const here = (ctx.bike?.s ?? 0) / CHUNK.length;
       for (const [index, meshes] of details) for (const mesh of meshes) mesh.visible = index > here - 1 - DETAIL.behind && index < here + DETAIL.ahead;
     },

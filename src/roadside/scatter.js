@@ -45,7 +45,7 @@ export function* scatter(route, plan, { index, from, to }) {
       const [gx, gz] = [(route.groundHeight(x + 0.6, z) - y) / 0.6, (route.groundHeight(x, z + 0.6) - y) / 0.6];
       const give = name === 'fern' || name === 'gabi' ? 0.45 : 1; // single large leaves would look stretched
       slope = packSlope(gx * give, gz * give);
-      if (name === 'vines') yaw = Math.atan2(-gx, -gz) + rnd.range(-0.5, 0.5); // they grow down the bank
+      if (name === 'vines' || name === 'turf') yaw = Math.atan2(-gx, -gz) + rnd.range(-0.5, 0.5); // they grow down the bank
     }
     const plant = { name, slot: Math.max(0, Math.min(Math.ceil((to - from) / SLOT) - 1, Math.floor((s - from) / SLOT))), x, y: y - sink, z, scale, high, yaw, tint: Math.min(1, Math.max(0, patches(x + 900, z, 37) * 0.7 + rnd() * 0.3)), slope };
     list.push(plant);
@@ -110,6 +110,15 @@ export function* scatter(route, plan, { index, from, to }) {
         if (rnd.chance(village ? chance * 0.25 : chance)) put('thicket', s + rnd.range(-1.2, 1.2), side * rnd.range(low, high), { scale: rnd.range(0.9, 1.6), high: rnd.range(0.7, 1.35), sink: 0.05 });
         yield;
       }
+    }
+  }
+
+  // Short grass over the bare soil of the banks. Last, so it does not change what grows there.
+  for (const side of [1, -1]) {
+    for (let s = from; s < to; s += 0.65) {
+      if (settled(s) && plan.at(s).sides[side].near > -1.1) continue;
+      put('turf', s, side * rnd.range(8.2, 25), { scale: rnd.range(0.85, 1.25), high: 1, sink: 0.02 });
+      if (++work % 4 === 0) yield;
     }
   }
 
