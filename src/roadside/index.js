@@ -1,6 +1,7 @@
 // Everything that stands beside the road. plan.js decides where, scatter.js plants, the rest draws.
 import * as THREE from 'three';
-import { KM_START } from './config.js';
+import { CHUNK } from '../config.js';
+import { DETAIL, KM_START } from './config.js';
 import { bunting, raise } from './buildings.js';
 import { createFoliage, loadLeaves } from './foliage.js';
 import { barrier, pole, post, wires } from './furniture.js';
@@ -65,6 +66,7 @@ export async function create(ctx) {
   const foliage = createFoliage({ scene, renderer, textures });
   for (const tile of hillForest(route)) scene.add(Object.assign(foliage.flat(tile), { name: 'hills' }));
 
+  const details = new Map(); // chunk index -> meshes only drawn near enough to read
   streamer.add({
     name: 'roadside',
     *build(chunk) {
@@ -96,14 +98,17 @@ export async function create(ctx) {
       const { solid, signs, lines } = yield* construct(route, plan, chunk);
       const built = solid.empty ? null : add(solid.done(), solidMaterial);
       yield;
-      if (!signs.empty) add(signs.done(), signMaterial);
-      if (lines.length) add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)), wireMaterial, THREE.LineSegments);
+      const small = []; // not worth a draw call from far away
+      if (!signs.empty) small.push(add(signs.done(), signMaterial));
+      if (lines.length) small.push(add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)), wireMaterial, THREE.LineSegments));
+      details.set(chunk.index, small);
       foliage.plant(garden);
       return {
         object,
         setNear(on) { if (built) built.castShadow = on; },
         dispose() {
           foliage.remove(garden);
+          details.delete(chunk.index);
           for (const geometry of made) geometry.dispose();
         },
       };
@@ -112,6 +117,8 @@ export async function create(ctx) {
   return {
     update(dt) {
       foliage.update(dt, ctx.bike?.view.position ?? ctx.camera.position);
+      const here = (ctx.bike?.s ?? 0) / CHUNK.length;
+      for (const [index, meshes] of details) for (const mesh of meshes) mesh.visible = index > here - 1 - DETAIL.behind && index < here + DETAIL.ahead;
     },
   };
 }

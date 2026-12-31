@@ -10,7 +10,7 @@ const LEAVES = {
   island: ['island_tree_02', 'leaves_diff', 'leaves_alpha'], anthurium: ['anthurium_botany_01', 'Diffuse', 'Alpha'],
   jacaranda: ['jacaranda_tree', 'leaves_diff', 'leaves_alpha'], fern: ['fern_02', 'Diffuse', 'Alpha'],
   pachira: ['pachira_aquatica_01', 'leaves_diff', 'leaves_alpha'], heart: ['shrub_03', 'Diffuse', 'Alpha'],
-  nettle: ['shrub_01', 'Diffuse', 'Alpha'], weed: ['weed_plant_02', 'Diffuse', 'Alpha'],
+  nettle: ['shrub_01', 'Diffuse', 'Alpha'],
 };
 const BARKS = { barkPale: 'bark_platanus', barkDark: 'japanese_camphor_bark', barkPalm: 'palm_tree_bark' };
 
@@ -53,7 +53,7 @@ async function paint(CELLS, ATLAS, SURFACES, SIZE) {
     return image;
   };
   const cut = {};
-  for (const name of ['island', 'anthurium', 'jacaranda', 'fern', 'pachira', 'heart', 'nettle', 'weed']) {
+  for (const name of ['island', 'anthurium', 'jacaranda', 'fern', 'pachira', 'heart', 'nettle']) {
     const [color, alpha] = [await load(name), await load(`${name}Alpha`)];
     const c = canvas(1024, 1024);
     const g = c.getContext('2d', { willReadFrequently: true });

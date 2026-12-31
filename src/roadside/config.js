@@ -30,3 +30,5 @@ export const HILLS = {
   farGap: 24, // these are pictures of several trees
   tile: 900,
 };
+
+export const DETAIL = { ahead: 4, behind: 1 }; // chunks in which signs and wires are drawn
