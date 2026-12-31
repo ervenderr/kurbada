@@ -10,6 +10,7 @@ export const CAMERA = {
   bendLimit: 0.42,
   turnRate: 3.2, // 1/s, how fast the head follows
   rollRate: 9,
+  yawRate: 14, // 1/s, how fast the view takes over a sudden change in the bike's turning
   sway: 0.0105, // metres of head movement per m/s² of acceleration
   swayLimit: 0.06,
   nod: 0.0035, // radians per m/s²
@@ -17,7 +18,7 @@ export const CAMERA = {
   shake: 0.0011, // metres at full speed
   widen: 7, // degrees of extra view at 40 m/s
   look: { mouse: 0.0022, pad: 1.5, yaw: 1.7, up: 0.6, down: 0.85, hold: 0.7, back: 3.5 },
-  fall: { height: 0.42, aside: 0.95, behind: 0.5, roll: 0.8, pitch: -0.1, rate: 5 },
+  fall: { height: 0.42, aside: 0.95, behind: 0.5, roll: 0.8, pitch: -0.1, rate: 7.5 },
   jump: 45, // metres between two frames that mean a restart elsewhere: the view cuts there at once
   step: 0.5, // metres of a smaller one, such as the reset key: the view glides there
   twist: 1.2, // rad/s the turn rate changes by in one frame only when knocked or reset, which glides too
