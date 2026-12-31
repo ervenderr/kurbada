@@ -100,9 +100,42 @@ for (const kind of KINDS) {
     }, () => bike.s > ctx.route.length - 60);
     assert.deepEqual(falls, []);
     assert.ok(bike.s > ctx.route.length - 60, `only got to ${bike.s.toFixed(0)} m`);
-    assert.ok(worst < route.laneWidth / 2, `wheels crossed a line, ${worst.toFixed(2)} m from the lane centre`);
+    assert.ok(worst < route.laneWidth / 2 - 0.25, `wheels came near a line, ${worst.toFixed(2)} m from the lane centre`);
     assert.ok(outside / steps < 0.01, `over a line ${((100 * outside) / steps).toFixed(1)}% of the time`);
     assert.ok(moving / steps > 0.85, `at 45 to 55 km/h only ${((100 * moving) / steps).toFixed(0)}% of the time`);
+  });
+
+  test(`${kind}: a keyboard rider with even slower reactions does not fall`, () => {
+    const route = realRoute();
+    for (const delay of [0.3, 0.35]) {
+      const { bike, falls, run } = mount(kind, route);
+      const press = keyboardRider(route, { delay });
+      run(900, () => press(bike), () => bike.s > route.length - 60);
+      assert.deepEqual(falls, [], `${delay} s`);
+      assert.ok(bike.s > route.length - 60, `${delay} s: only got to ${bike.s.toFixed(0)} m`);
+    }
+  });
+
+  test(`${kind}: holding a key leans no further than the ground allows, and gas does not break that`, () => {
+    for (const offset of [1.75, 4.2]) {
+      const road = { ...carPark(), project: () => ({ s: 5000, offset }) };
+      const { bike, falls, run } = mount(kind, road);
+      run(20, { throttle: 1 }, () => bike.speed >= 50 * KMH);
+      run(4, { throttle: 1, steer: 1 });
+      assert.deepEqual(falls, [], bike.surface);
+    }
+  });
+
+  test(`${kind}: with no key pressed it holds the bend it is in, but does not steer back to its lane`, () => {
+    const road = madeRoad({ length: 1200, curvatureAt: (s) => (s > 300 ? -1 / 80 : 0) }); // to the right
+    const { bike, run } = mount(kind, road);
+    const hold = () => ({ steer: 0, throttle: Math.max(0, Math.min(1, (45 * KMH - bike.speed) * 2 + 0.15)) });
+    bike.reset(200, 1.2);
+    run(40, hold, () => bike.s > 290);
+    assert.ok(Math.abs(bike.offset - 1.2) < 0.05, 'a straight is not corrected');
+    run(4, hold);
+    const want = Math.atan(bike.speed ** 2 / (GRAVITY * 80));
+    assert.ok(Math.abs(bike.lean - want) < 2 * DEG, `lean ${(bike.lean / DEG).toFixed(1)}, wanted ${(want / DEG).toFixed(1)}`);
   });
 }
 

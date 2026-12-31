@@ -72,7 +72,7 @@ export function create(ctx) {
     bike.rpm = drivetrain.box.rpm;
   }
 
-  // With no steering the rider keeps part of the lean the bend ahead needs, so keys correct the line instead of making it.
+  // With no steering the rider keeps the lean the bend ahead needs, so keys correct the line instead of making it.
   function restingHand() {
     const { spec, speed: v } = bike;
     const along = Math.cos(bike.yaw - p.yaw); // negative when riding back

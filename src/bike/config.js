@@ -38,27 +38,27 @@ export const DRIVE = {
 
 // How on/off keys become a hand on the bar and the levers. Units: full travels per second.
 export const HANDS = {
-  tip: [1.1, 1.1], lift: [1.1, 1.1], // leaning over and coming back, each near upright and at full lean
+  tip: [1.38, 0.47], lift: [1.72, 2.47], // away from the resting hand and back to it, each when close to it and at a full travel
   throttleOn: 1.6, throttleOff: 6,
   brakeOn: 3, brakeOff: 9,
 };
 
 // With the steering released: the share of the coming bend's lean he keeps, how many seconds ahead he looks, and the most
 // of full lean this may use.
-export const HOLD = { share: 0.6, ahead: 0.3, most: 0.7 };
+export const HOLD = { share: 1, ahead: 0.2, most: 0.7 };
 
 export const RIDE = {
   walk: [2.2, 4.2], // m/s: below the first the bar steers, above the second lean does (12 km/h is 3.3)
   barMax: 0.6, // radians, at walking pace
   tightest: 4, // metres, smallest turn radius once leaning
-  leanSpeed: 14, // how fast lean builds, 1/s, at walking pace
-  leanSlowdown: 45, // m/s at which it takes twice as long
+  leanSpeed: 16.2, // how fast lean builds, 1/s, at walking pace
+  leanSlowdown: 89.8, // m/s at which it takes twice as long
   leanDamping: 0.95,
   counter: 2, // the bar shows this much more countersteer than the path needs, for tyre slip
   footDown: 0.5, // m/s
   sway: 0.012, // radians of balancing at walking pace
   slipFrom: 0.85, // share of the grip in use where the tyres start to slide a little
-  trust: 0.92, // most of the grip steering alone will use
+  trust: 0.93, // most of the grip steering alone will use
   loseGrip: 8, // how fast going over the limit turns into a fall
   regain: 2,
 };
