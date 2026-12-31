@@ -6,9 +6,8 @@ import { FUEL, RIGS } from './config.js';
 // The same time the clock on the wall shows. Redrawn whenever another reading changes, which is often enough.
 const clock = () => new Date().toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }).replace(/ ?[ap]m$/i, '');
 const SWEEP = 2.25; // radians either side of straight up
-export const DIALS = { speed: { max: 200, step: 20 }, rpm: { max: 11, step: 1 } };
 
-// Turn of a needle from straight up, clockwise.
+// Turn from straight up, clockwise, of a value on a round scale.
 export const needleAngle = (value, max) => -SWEEP + 2 * SWEEP * Math.max(0, Math.min(1.03, value / max));
 
 // What the screens show, in the steps they show it.
@@ -76,78 +75,94 @@ function pump(g, x, y, s, color) {
   g.stroke();
 }
 
+// Rev bars fanned round a point below the screen, with a number every `step` thousand.
+function revBars(g, v, { max, red }, { x, y, r, width, spread, step }, [on, off, hot, ink]) {
+  const ray = (share, d) => { const a = needleAngle(share, 1) * spread; return [x + Math.sin(a) * d, y - Math.cos(a) * d]; };
+  for (let i = 0; i < 40; i++) {
+    const isRed = ((i + 0.5) / 40) * max >= red;
+    g.fillStyle = i < v.rpm ? (isRed ? hot : on) : off;
+    g.beginPath();
+    for (const [share, d] of [[i / 40, r], [(i + 0.72) / 40, r], [(i + 0.72) / 40, r - width], [i / 40, r - width]]) g.lineTo(...ray(share, d));
+    g.fill();
+  }
+  for (let k = 0; k <= max; k += step) {
+    const [tx, ty] = ray(k / max, r - width - 16);
+    label(g, String(k / 1000), tx, ty + 7, 19, k >= red ? hot : ink, 'center');
+  }
+}
+function bars(g, count, x, y, on, off, { w = 30, h = 8, gap = 12, grow = 0 } = {}) {
+  for (let i = 0; i < 8; i++) {
+    g.fillStyle = i < count ? on : off;
+    g.fillRect(x, y - i * gap, w + i * grow, h);
+  }
+}
+
 const DRAW = {
-  // Dark figures on a pale reflective screen.
+  // Honda Click125: white figures on a dark panel, fuel to the left. The real one has no rev counter either.
   scooter(g, v, W, H) {
+    g.fillStyle = '#06080b';
+    g.fillRect(0, 0, W, H);
+    const [on, off, ink] = ['#eef5fa', 'rgba(170,200,220,0.06)', '#a9bcc8'];
+    g.strokeStyle = '#4f6472';
+    g.lineWidth = 3;
+    g.beginPath();
+    for (const [x, y] of [[104, 24], [408, 24], [446, 118], [400, 214], [112, 214], [66, 118]]) g.lineTo(x, y);
+    g.closePath();
+    g.stroke();
+    figures(g, String(v.speed).padStart(3, ' '), 344, 46, 144, on, off);
+    label(g, 'km/h', 354, 188, 24, ink);
+    pump(g, 24, 204, 24, ink);
+    bars(g, v.fuel, 22, 176, on, off, { w: 22, h: 11, gap: 17, grow: 2 });
+    label(g, 'ECO', 490, 62, 25, '#58d98a', 'right', 800);
+    label(g, '14.2V', 494, 190, 21, ink, 'right');
+    label(g, 'ODO', 28, 266, 20, ink);
+    label(g, `${(4812 + v.trip / 10).toFixed(1)} km`, 80, 266, 27, on);
+    label(g, clock(), 486, 266, 30, on, 'right');
+  },
+  // Suzuki Raider R150 Fi: dark figures on a pale screen, the revs in an arc over the speed. The colours are an estimate.
+  underbone(g, v, W, H) {
     const sky = g.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#a9b7a4');
-    sky.addColorStop(1, '#8d9c8b');
+    sky.addColorStop(0, '#c3d2d8');
+    sky.addColorStop(1, '#a3b5bd');
     g.fillStyle = sky;
     g.fillRect(0, 0, W, H);
-    const [on, off] = ['#10160f', 'rgba(16,22,15,0.07)'];
-    figures(g, String(v.speed).padStart(3, ' '), 340, 78, 138, on, off);
-    label(g, 'km/h', 356, 214, 30, on);
-    for (let i = 0; i < 20; i++) {
-      g.fillStyle = i < v.rpm / 2 ? on : off;
-      g.fillRect(34 + i * 22.4, 24 - (i > 14 ? 6 : 0), 17, 26 + (i > 14 ? 6 : 0));
-    }
-    label(g, 'x1000 r/min', 478, 72, 17, on, 'right');
-    label(g, 'D', 404, 152, 74, on, 'left', 700);
-    pump(g, 36, 88, 34, on);
-    for (let i = 0; i < 8; i++) {
-      g.fillStyle = i < v.fuel ? on : off;
-      g.fillRect(36, 232 - i * 13, 26 + i * 3, 9);
-    }
-    label(g, `ODO ${(4812 + v.trip / 10).toFixed(1)} km`, 34, 272, 23, on);
-    label(g, clock(), 478, 272, 26, on, 'right');
-  },
-  // White figures on black, with the revs as a band across the top.
-  underbone(g, v, W, H) {
-    g.fillStyle = '#04070a';
-    g.fillRect(0, 0, W, H);
-    const [on, off] = ['#e9f4fb', 'rgba(150,190,215,0.075)'];
-    for (let i = 0; i < 40; i++) {
-      const t = i / 39;
-      const top = 52 - 34 * Math.sin(Math.min(1, t * 1.35) * 1.45);
-      const red = i >= 35;
-      g.fillStyle = i < v.rpm ? (red ? '#ff3b26' : '#5fc8ff') : red ? 'rgba(255,60,40,0.24)' : off;
-      g.beginPath();
-      for (const [x, y] of [[24 + i * 11.7, top], [33 + i * 11.7, top], [29 + i * 11.7, 80], [20 + i * 11.7, 80]]) g.lineTo(x, y);
-      g.fill();
-    }
-    for (let k = 0; k <= 12; k += 2) label(g, String(k), 25 + (k / 12) * 460, 101, 18, k > 10 ? '#ff5a44' : '#9fb7c6', 'center');
-    figures(g, String(v.speed).padStart(3, ' '), 346, 112, 122, on, off);
-    label(g, 'km/h', 358, 232, 25, '#9fb7c6');
-    g.strokeStyle = '#5fc8ff';
+    const [on, off] = ['#0b1114', 'rgba(11,17,20,0.07)'];
+    revBars(g, v, RIGS.underbone.rpm, { x: 256, y: 296, r: 284, width: 40, spread: 0.52, step: 2000 }, [on, off, '#c22312', on]);
+    figures(g, String(v.speed).padStart(3, ' '), 322, 118, 104, on, off);
+    label(g, 'km/h', 334, 222, 22, on);
     g.lineWidth = 4;
+    g.strokeStyle = on;
     g.beginPath();
-    g.roundRect(400, 116, 84, 92, 10);
+    g.roundRect(408, 196, 78, 82, 8);
     g.stroke();
-    figures(g, v.gear ? String(v.gear) : 'N', 464, 128, 68, v.gear ? on : '#49e07c', off);
-    pump(g, 26, 118, 28, '#9fb7c6');
-    for (let i = 0; i < 8; i++) {
-      g.fillStyle = i < v.fuel ? (v.fuel < 2 ? '#ff5a44' : on) : off;
-      g.fillRect(28, 226 - i * 9.5, 40 - i * 1.5, 6.5);
-    }
-    label(g, `${(12630 + v.trip / 10).toFixed(1)} km`, 26, 268, 21, '#9fb7c6');
-    label(g, clock(), 484, 268, 21, '#9fb7c6', 'right');
+    figures(g, v.gear ? String(v.gear) : 'N', 462, 206, 62, on, off);
+    pump(g, 26, 250, 22, on);
+    bars(g, v.fuel, 54, 268, on, off, { w: 26, h: 7, gap: 10, grow: 2 });
+    label(g, `${(12630 + v.trip / 10).toFixed(1)} km`, 128, 268, 23, on);
+    label(g, clock(), 384, 268, 23, on, 'right');
   },
-  // The small window between the big twin's clocks.
-  big(g, v, W, H) {
-    g.fillStyle = '#0b0d0a';
-    g.fillRect(0, 0, W, H);
-    const [on, off] = ['#ffb45a', 'rgba(255,170,80,0.07)'];
-    label(g, 'GEAR', W / 2, 30, 20, on, 'center');
-    figures(g, v.gear ? String(v.gear) : 'N', W / 2 + 34, 44, 124, v.gear ? on : '#49e07c', off);
-    pump(g, 24, 196, 26, on);
-    for (let i = 0; i < 8; i++) {
-      g.fillStyle = i < v.fuel ? on : off;
-      g.fillRect(60 + i * 17, 198, 13, 26);
-    }
-    label(g, `${(8204 + v.trip / 10).toFixed(1)}`, W / 2, 268, 27, on, 'center');
+  // Kawasaki Dominar 400: the upper half is the screen behind the bar, the lower half the small one on the tank.
+  big(g, v, W) {
+    g.fillStyle = '#05070a';
+    g.fillRect(0, 0, W, 432);
+    const [on, off, ink] = ['#f1f5f7', 'rgba(170,195,210,0.07)', '#aab8c0'];
+    revBars(g, v, RIGS.big.rpm, { x: 256, y: 420, r: 410, width: 40, spread: 0.27, step: 1000 }, [on, off, '#ff3a24', ink]);
+    figures(g, String(v.speed).padStart(3, ' '), 326, 98, 104, on, off);
+    label(g, 'km/h', 338, 200, 22, ink);
+    pump(g, 442, 188, 18, ink);
+    bars(g, v.fuel, 466, 202, on, off, { w: 26, h: 6, gap: 9 });
+    label(g, 'ABS', 28, 200, 20, '#ffb45a', 'left', 800);
+
+    figures(g, v.gear ? String(v.gear) : 'N', 110, 244, 160, v.gear ? on : '#49e07c', off);
+    label(g, 'GEAR', 34, 424, 18, ink);
+    label(g, clock(), 484, 306, 62, on, 'right');
+    label(g, 'TRIP', 212, 354, 24, ink);
+    label(g, (v.trip / 10).toFixed(1), 484, 354, 34, on, 'right');
+    label(g, 'ODO', 212, 402, 24, ink);
+    label(g, (8204 + v.trip / 10).toFixed(1), 484, 402, 34, on, 'right');
   },
 };
-const SCREENS = { scooter: [512, 288, 0.12], underbone: [512, 288, 1.1], big: [224, 288, 1.0] }; // pixels, and how much it glows
+const SCREENS = { scooter: [512, 288, 1.0], underbone: [512, 288, 0.16], big: [512, 432, 1.0] }; // pixels, and how much it glows
 
 function canvas(w, h) {
   const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -167,51 +182,8 @@ export function createScreen(kind) {
   return { texture, glow, show };
 }
 
-// The printed faces of the big twin's clocks, side by side: speed left, revs right.
-export function dialFaces() {
-  const R = 256;
-  const { g, texture } = canvas(R * 4, R * 2);
-  const face = (cx, { max, step }, title, unit, redFrom) => {
-    const fill = g.createRadialGradient(cx, R, 20, cx, R, R);
-    fill.addColorStop(0, '#191a1b');
-    fill.addColorStop(1, '#0b0c0d');
-    g.fillStyle = fill;
-    g.fillRect(cx - R, 0, R * 2, R * 2);
-    const ray = (v, r) => {
-      const a = needleAngle(v, max);
-      return [cx + Math.sin(a) * r, R - Math.cos(a) * r];
-    };
-    if (redFrom) {
-      g.strokeStyle = '#c2261a';
-      g.lineWidth = 15;
-      g.beginPath();
-      g.arc(cx, R, 219, needleAngle(redFrom, max) - Math.PI / 2, needleAngle(max, max) - Math.PI / 2);
-      g.stroke();
-    }
-    for (let v = 0; v <= max + 1e-6; v += step / 4) {
-      const major = Math.abs(v / step - Math.round(v / step)) < 1e-6;
-      g.strokeStyle = '#f0ead9';
-      g.lineWidth = major ? 7 : 3;
-      g.beginPath();
-      g.moveTo(...ray(v, major ? 194 : 208));
-      g.lineTo(...ray(v, 226));
-      g.stroke();
-      if (major && (step === 1 || (v / step) % 1 === 0)) {
-        const [x, y] = ray(v, 160);
-        label(g, String(Math.round(v)), x, y + 13, step === 1 ? 42 : 35, redFrom && v >= redFrom ? '#e2422f' : '#f0ead9', 'center', 500);
-      }
-    }
-    label(g, unit, cx, R + 92, 25, '#cfc8b6', 'center', 500);
-    label(g, title, cx, R - 62, 23, '#c99a4b', 'center', 700);
-  };
-  face(R, DIALS.speed, 'LAWIN', 'km/h', 0);
-  face(R * 3, DIALS.rpm, 'TWIN 450', '×1000 r/min', RIGS.big.rpm.red / 1000);
-  texture.needsUpdate = true;
-  return texture;
-}
-
 // Small printed marks shared by all bikes: [x, y, width, height] in the picture.
-export const MARKS = { horn: [0, 0, 128, 128], turn: [128, 0, 128, 128], beam: [256, 0, 128, 128], stop: [384, 0, 128, 128], start: [512, 0, 128, 128], fluid: [0, 128, 320, 160], lawin: [0, 300, 512, 128], dagit: [512, 300, 512, 128], simoy: [0, 440, 512, 128], fuel: [512, 128, 384, 150], tyre: [512, 440, 400, 120] };
+export const MARKS = { horn: [0, 0, 128, 128], turn: [128, 0, 128, 128], beam: [256, 0, 128, 128], stop: [384, 0, 128, 128], start: [512, 0, 128, 128], fluid: [0, 128, 320, 160], dominar: [0, 300, 512, 128], raider: [512, 300, 512, 128], click: [0, 440, 512, 128], fuel: [512, 128, 384, 150], tyre: [512, 440, 400, 120] };
 export function markSheet() {
   const { g, texture } = canvas(1024, 1024);
   g.strokeStyle = g.fillStyle = '#e8e8e4';
@@ -237,9 +209,10 @@ export function markSheet() {
   label(g, 'SEALED CONTAINER', 160, 250, 27, '#d8d8d4', 'center');
   g.save();
   g.transform(1, 0, -0.2, 1, 0, 0);
-  label(g, 'LAWIN', 330, 402, 118, '#e9dfc3', 'center', 800);
-  label(g, 'DAGIT 150', 856, 396, 88, '#f2f5f7', 'center', 900);
-  label(g, 'Simoy', 350, 540, 112, '#f4efe6', 'center', 700);
+  // Names in plain lettering, not the makers' own.
+  label(g, 'DOMINAR 400', 330, 388, 68, '#e4e7e9', 'center', 800);
+  label(g, 'RAIDER R150 Fi', 850, 384, 60, '#f2f5f7', 'center', 900);
+  label(g, 'Click125', 358, 534, 104, '#17191c', 'center', 800);
   g.restore();
   label(g, 'UNLEADED ONLY', 704, 180, 40, '#e8e8e4', 'center', 700);
   label(g, 'RON 91 OR HIGHER', 704, 226, 34, '#d8d8d4', 'center');

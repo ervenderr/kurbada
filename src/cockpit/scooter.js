@@ -1,87 +1,153 @@
-// "Simoy 125": a round-faced scooter with a flat floor, a leg shield with a glovebox, and no clutch.
-import * as THREE from 'three';
-import { CLEAR, LOOK, addControls, addFork, addMirrors, bolt, brakeDisc, facing, hose, loft, mark, mudguard, patch, steps, tint, turned } from './parts.js';
+// Honda Click125: V-shaped front apron with slim twin lamps low on it, a painted cowl round the bar with a dark screen,
+// a flat raised floor and a muffler that kicks up on the right. Sizes from the published length, width and wheelbase;
+// the lines of the body are estimates.
+import { LOOK, addControls, addFork, addMirrors, brakeDisc, facing, hose, inlay, loft, mark, markOn, mudguard, panels, patch, plate, plateHolder, sheet, shock, steps, tint, turned } from './parts.js';
 
-const METER = { at: [0, 1.104, 0.485], normal: [0, 0.78, -0.64] };
-export const instruments = { dials: [], screen: { frame: facing(METER.at, METER.normal), size: [0.146, 0.082] } };
+const DARK = tint(LOOK.plastic, 0x2c2e31);
+const METER = facing([0, 1.083, 0.478], [0, 0.8, -0.6]);
+export const instruments = [{ frame: METER, size: [0.14, 0.0788] }];
 
 export function build(kit, rig, eye) {
   const { steer: b, body } = kit;
-  addControls(kit, rig, { clutch: false, grips: tint(LOOK.rubber, 0x232120) });
+  addControls(kit, rig, { clutch: false });
+  buildCowl(b);
+  addMirrors(b, rig, eye, [[0.15, 1.028, 0.455], [0.166, 1.075, 0.462], [0.262, 1.142, 0.49]]);
+  hose(b, [[-0.17, 0.995, 0.45], [-0.13, 0.95, 0.5], [-0.05, 0.86, 0.5]], 0.0045);
+  hose(b, [[0.17, 0.995, 0.45], [0.13, 0.95, 0.5], [0.05, 0.86, 0.5]], 0.0045);
 
-  // One smooth cover from switch to switch: painted front, dark back.
-  const rows = [[-0.212, 0.448, 1.004, 0.024, 0.021, 2.2], [-0.18, 0.462, 1.01, 0.043, 0.034, 2.4], [-0.1, 0.497, 1.02, 0.073, 0.047, 2.5], [0, 0.51, 1.022, 0.088, 0.054, 2.5], [0.1, 0.497, 1.02, 0.073, 0.047, 2.5], [0.18, 0.462, 1.01, 0.043, 0.034, 2.4], [0.212, 0.448, 1.004, 0.024, 0.021, 2.2]];
-  b.add('trim', loft(b, 'x', rows, { around: 40, along: 6 }), tint(LOOK.plastic, 0x3b3835));
-  const outer = rows.map(([x, z, y, d, h, n]) => [x * 0.985, z + 0.003, y, d + 0.0045, h + 0.0045, n]);
-  b.add('paint', loft(b, 'x', outer, { around: 32, along: 4, arc: [-1.7, 2.45], span: [-0.18, 0.18] }));
-  b.add('trim', loft(b, 'x', outer.map(([x, z, y, d, h, n]) => [x, z, y, d + 0.0012, h + 0.0012, n]), { around: 3, along: 4, arc: [2.42, 2.5], span: [-0.181, 0.181] }), LOOK.chrome);
-  b.add('trim', turned(b, [[0, 0.055], [0.006, 0.06], [0.016, 0.06], [0.02, 0.054]], 36).rotateY(-Math.PI / 2).translate(0, 1.015, 0.585), LOOK.chrome);
-  b.add('trim', new THREE.SphereGeometry(0.055, b.n(24), b.n(12)).scale(1, 1, 0.4).translate(0, 1.015, 0.594), LOOK.headlamp);
-
-  // Oval meter with a chrome ring, sunk behind a small visor.
-  const { frame, size: [w, h] } = instruments.screen;
-  const put = (g) => g.applyMatrix4(frame);
-  b.add('trim', put(loft(b, 'z', [[-0.045, 0, -0.01, w * 0.55, h * 0.6, 2.8], [-0.012, 0, 0, w * 0.69, h * 0.84, 2.9], [0.005, 0, 0, w * 0.685, h * 0.83, 2.9]], { around: 52, along: 4 })), tint(LOOK.plastic, 0x3b3835));
-  b.add('trim', put(loft(b, 'z', [[0.0, 0, 0, w * 0.665, h * 0.8, 2.9], [0.0055, 0, 0, w * 0.665, h * 0.8, 2.9], [0.0095, 0, 0, w * 0.64, h * 0.755, 2.9], [0.0085, 0, 0, w * 0.615, h * 0.71, 2.9]].sort((p, q) => p[0] - q[0]), { around: 56, along: 3 })), LOOK.chrome);
-  b.add('trim', put(new THREE.CircleGeometry(1, b.n(52)).scale(w * 0.64, h * 0.745, 1).translate(0, 0, 0.0042)), LOOK.gloss);
-  [LOOK.amber, tint(LOOK.amber, 0x12408f), LOOK.amber].forEach((look, i) => b.add('trim', put(b.drum(0.003, 0.0012, [(i - 1) * 0.024, h * 0.595, 0.0052], 'z', 12)), look));
-
-  const screen = (u, v) => [u * (0.13 - 0.045 * v * v), 1.062 + v * 0.1, 0.572 - v * 0.05 - u * u * 0.08 - 0.01];
-  b.add('glass', patch(screen, steps(-1, 1, b.n(18)), steps(0, 1, b.n(8)), { from: [0, 1.1, 0.3] }), CLEAR.smoke);
-  b.add('trim', b.tube(steps(-1, 1, 14).map((u) => screen(u, 1)), 0.0022, 6), LOOK.rubber);
-  for (const s of [-0.7, 0.7]) bolt(b, facing(screen(s, 0.1), [0, 0.4, -1]), 0.0045, LOOK.chrome);
-  for (const s of [-1, 1]) bolt(b, facing([s * 0.12, 1.02, 0.4235], [0, 0.1, -1]), 0.0045, LOOK.black);
-  mark(b, 'tyre', 0.052, facing([0, 1.014, 0.4205], [0, -0.05, -1]));
-
-  addMirrors(b, rig, eye, [[0.2, 1.032, 0.47], [0.212, 1.08, 0.485], [0.285, 1.145, 0.525]], LOOK.chrome);
-  hose(b, [[-0.21, 1.01, 0.47], [-0.17, 1.02, 0.53], [-0.12, 0.95, 0.56], [-0.05, 0.86, 0.53]], 0.0042);
-  hose(b, [[0.21, 1.01, 0.47], [0.17, 1.02, 0.53], [0.12, 0.95, 0.56], [0.05, 0.86, 0.53]], 0.0042);
-  hose(b, [[-0.2, 0.985, 0.43], [-0.14, 0.955, 0.45], [-0.07, 0.915, 0.48]], 0.0045);
-
-  addFork(b, rig, { spread: 0.075, top: 0.52, r: 0.0145 });
-  b.add('trim', b.tube([[0, 0.98, 0.5], [0, 0.5, 0.735]], 0.022, 14), LOOK.black);
-  b.add('trim', b.box([0.19, 0.03, 0.06], [0, 0.505, 0.735], [-0.46, 0, 0], 0.01), LOOK.black);
-  mudguard(b, 'paint', undefined, { y: 0.265, z: 0.86, r: 0.3, width: 0.062, from: -1.3, to: 0.9, drop: 0.035 });
-  brakeDisc(b, 0.055, 0.265, 0.86, 0.095);
+  addFork(b, rig, { spread: 0.068, top: 0.52, r: 0.0135 });
+  b.add('trim', b.tube([[0, 0.96, 0.51], [0, 0.5, 0.735]], 0.02, 12), LOOK.black);
+  b.add('trim', b.box([0.175, 0.035, 0.05], [0, 0.505, 0.735], [-0.46, 0, 0], 0.01), LOOK.black);
+  const { front, radius } = rig.wheels;
+  mudguard(b, 'paint', undefined, { y: radius, z: front, r: radius + 0.03, width: 0.056, from: -0.95, to: 0.95, drop: 0.045 });
+  mudguard(b, 'trim', DARK, { y: radius, z: front, r: radius + 0.026, width: 0.05, from: -1.75, to: -0.9, drop: 0.03 });
+  for (const s of [-1, 1]) b.add('trim', b.box([0.01, 0.12, 0.06], [s * 0.06, radius + 0.17, front - 0.05], [-0.46, 0, 0], 0.004), DARK);
+  brakeDisc(b, 0.05, radius, front, 0.095);
   buildBody(body, rig);
 }
 
+function buildCowl(b) {
+  // Painted shell in front with a pointed nose, dark plastic towards the rider.
+  const front = sheet([
+    [[0, 1.122, 0.532], [0, 1.045, 0.625], [0, 0.965, 0.585]],
+    [[0.085, 1.104, 0.51], [0.082, 1.036, 0.59], [0.07, 0.962, 0.56]],
+    [[0.128, 1.046, 0.47], [0.136, 1.02, 0.53], [0.125, 0.968, 0.515]],
+    [[0.163, 1.016, 0.445], [0.166, 1.003, 0.465], [0.162, 0.982, 0.455]],
+  ]);
+  b.both('paint', panels(b, front, [0, 3], [0, 2], { along: 5 }));
+  b.both('trim', inlay(b, front, [[0, 0.62], [1.3, 0.75], [0.8, 1.15], [0, 1.45]]), LOOK.gloss); // dark badge panel on the nose
+  const back = sheet([
+    [[0, 1.122, 0.532], [0, 1.045, 0.435], [0, 1.0, 0.425], [0, 0.965, 0.585]],
+    [[0.085, 1.104, 0.51], [0.08, 1.036, 0.43], [0.08, 0.995, 0.418], [0.07, 0.962, 0.56]],
+    [[0.128, 1.046, 0.47], [0.13, 1.025, 0.42], [0.13, 0.987, 0.41], [0.125, 0.968, 0.515]],
+    [[0.163, 1.016, 0.445], [0.166, 1.006, 0.408], [0.166, 0.982, 0.402], [0.162, 0.982, 0.455]],
+  ]);
+  b.both('trim', panels(b, back, [0, 3], [0, 3], { along: 5 }), DARK);
+  b.both('paint', inlay(b, back, [[0.95, 0.05], [2.85, 0.05], [2.75, 0.8], [1.2, 0.9]]));
+
+  // Six-sided meter: wide at the top, with a glossy rim and a short dark visor.
+  const six = (w, h) => [[-w * 0.86, h], [w * 0.86, h], [w, h * 0.35], [w * 0.7, -h], [-w * 0.7, -h], [-w, h * 0.35]].reverse();
+  const put = (g) => g.applyMatrix4(METER);
+  b.add('trim', put(plate(six(0.108, 0.06), 0.016, 0.005).translate(0, 0, -0.01)), DARK);
+  b.add('trim', put(plate(six(0.1, 0.053), 0.006, 0.002).translate(0, 0, 0.0014)), LOOK.gloss);
+  [LOOK.amber, tint(LOOK.amber, 0x12408f), LOOK.amber].forEach((look, i) => b.add('trim', put(b.drum(0.0026, 0.0012, [(i - 1) * 0.024, 0.0455, 0.0046], 'z', 12)), look));
+  const visor = (u, v) => [u * (0.092 - 0.02 * v), 0.056 + v * 0.006 - u * u * 0.004, 0.004 + v * 0.026 * (1 - 0.5 * u * u)];
+  b.add('trim', put(patch(visor, steps(-1, 1, b.n(16)), steps(0, 1, b.n(4)))), LOOK.gloss);
+  mark(b, 'tyre', 0.05, facing([0, 1.013, 0.4245], [0, 0.35, -1]));
+}
+
 function buildBody(b, rig) {
+  buildApron(b);
+  // Raised floor with rubber strips over painted-edged sills.
+  b.add('trim', b.box([0.33, 0.035, 0.42], [0, 0.315, 0.29], [0, 0, 0], 0.012), DARK);
+  for (let i = -3; i <= 3; i++) if (i) b.add('trim', b.box([0.016, 0.006, 0.3], [i * 0.04, 0.335, 0.29], [0, 0, 0], 0.0025), LOOK.rubber);
+  const sill = sheet([
+    [[0.155, 0.345, 0.47], [0.17, 0.3, 0.48], [0.11, 0.2, 0.46]],
+    [[0.165, 0.33, 0.25], [0.178, 0.29, 0.25], [0.12, 0.19, 0.25]],
+    [[0.15, 0.36, 0.05], [0.168, 0.31, 0.04], [0.12, 0.2, 0.02]],
+    [[0.14, 0.44, -0.1], [0.15, 0.36, -0.1], [0.11, 0.24, -0.1]],
+  ]);
+  b.both('trim', panels(b, sill, [0, 3], [0, 2]), DARK);
+
+  // Tail: a dark pedestal under a painted wedge that sweeps up to a point.
+  b.add('trim', loft(b, 'y', [[0.3, 0, 0.0, 0.13, 0.08, 4], [0.5, 0, 0.01, 0.12, 0.08, 4], [0.72, 0, 0.0, 0.1, 0.09, 4]], { around: 24, along: 3 }), DARK);
+  b.add('trim', loft(b, 'z', [[-0.76, 0, 0.8, 0.03, 0.02, 3], [-0.5, 0, 0.72, 0.09, 0.05, 3], [-0.2, 0, 0.62, 0.12, 0.09, 3], [0, 0, 0.6, 0.1, 0.09, 3]], { around: 20, along: 3 }), DARK);
+  const side = sheet([
+    [[0.09, 0.715, 0.09], [0.112, 0.62, 0.125], [0.108, 0.36, 0.1]],
+    [[0.122, 0.72, -0.05], [0.158, 0.64, -0.02], [0.15, 0.37, 0.02]],
+    [[0.138, 0.735, -0.22], [0.176, 0.675, -0.2], [0.155, 0.46, -0.16]],
+    [[0.132, 0.765, -0.4], [0.165, 0.72, -0.4], [0.135, 0.565, -0.36]],
+    [[0.1, 0.81, -0.6], [0.124, 0.775, -0.61], [0.09, 0.68, -0.57]],
+    [[0.045, 0.852, -0.78], [0.056, 0.832, -0.8], [0.035, 0.8, -0.755]],
+  ]);
+  b.both('paint', panels(b, side, [0, 5], [0, 2], { along: 4 }));
+  b.both('trim', inlay(b, side, [[0, 1.3], [4.3, 1.5], [3.9, 2], [0, 2]], 0.004), DARK);
+  b.both('trim', inlay(b, side, [[0.9, 1.14], [4.7, 1.12], [4.4, 1.24], [1.1, 1.22]], 0.003), LOOK.gloss);
+  markOn(b, 'click', side, [[0.75, 0.98], [1.85, 0.98], [1.85, 0.42], [0.75, 0.42]]);
+
+  // Two-level seat, split grab rails, a wide V tail lamp and the long rear guard.
+  b.add('trim', loft(b, 'z', [[-0.73, 0, 0.862, 0.05, 0.014, 3], [-0.62, 0, 0.838, 0.108, 0.034, 3], [-0.44, 0, 0.803, 0.132, 0.045, 3], [-0.36, 0, 0.765, 0.138, 0.046, 3], [-0.18, 0, 0.731, 0.138, 0.04, 3], [0.02, 0, 0.73, 0.108, 0.035, 3], [0.1, 0, 0.722, 0.06, 0.018, 3]], { around: 32, along: 5 }), LOOK.seat);
+  b.both('trim', b.tube([[0.125, 0.79, -0.46], [0.142, 0.835, -0.56], [0.12, 0.872, -0.7], [0.055, 0.882, -0.77]], 0.012, 10), LOOK.black);
+  const lamp = sheet([
+    [[0, 0.846, -0.822], [0, 0.812, -0.815]],
+    [[0.04, 0.852, -0.808], [0.036, 0.826, -0.802]],
+    [[0.088, 0.846, -0.71], [0.086, 0.822, -0.705]],
+  ]);
+  b.both('trim', panels(b, lamp, [0, 1.5], [0, 1], { along: 5 }), { ...LOOK.tail, glow: 1 });
+  b.both('trim', panels(b, lamp, [1.5, 2], [0, 1], { along: 5, lift: 0.002 }), LOOK.amber);
+  b.add('trim', patch((u, v) => [v * (0.055 - 0.015 * u), 0.8 - u * 0.26, -0.74 - u * 0.1 + 0.02 * v * v], steps(0, 1, b.n(6)), steps(-1, 1, 4)), DARK);
+  plateHolder(b, 0.6, -0.835, 0.19);
+
+  // Swinging engine: belt case and air box on the left, radiator and muffler on the right.
   const { rear, radius } = rig.wheels;
-  // Front apron: a rounded shield, painted outside, dark inside with a glovebox, key and bag hook.
-  const width = (u) => 0.12 + 0.1 * Math.sin(Math.PI * Math.min(1, 0.18 + u * 0.72));
-  const apron = (u, v) => [v * width(u), 0.33 + u * 0.6, 0.665 - u * 0.13 - 0.1 * v * v];
-  b.add('paint', patch(apron, steps(0, 1, b.n(22)), steps(-1, 1, b.n(22)), { from: [0, 0.6, 0.3] }));
-  const panel = (u, v) => [v * (width(u) - 0.004), 0.33 + u * 0.605, 0.575 - u * 0.11 - 0.02 * Math.abs(v) ** 6 * 0 + 0.018 * v * v];
-  const dark = tint(LOOK.plastic, 0x8b8272); // warm grey inside the shield
-  b.add('trim', patch(panel, steps(0, 1, b.n(20)), steps(-1, 1, b.n(20)), { from: [0, 0.6, 1] }), dark);
-  for (const s of [-1, 1]) b.add('trim', b.tube(steps(0, 1, 12).map((u) => { const [p, q] = [apron(u, s), panel(u, s)]; return [p[0], (p[1] + q[1]) / 2, (p[2] + q[2]) / 2]; }), 0.0085, 10), LOOK.rubber);
-  const top = [apron(1, -1), apron(1, -0.5), apron(1, 0), apron(1, 0.5), apron(1, 1)].map(([x, y, z]) => [x, y + 0.002, z - 0.035]);
-  b.add('trim', loft(b, 'x', top.map(([x, y, z]) => [x, z, y, 0.045 * (1 - 0.6 * Math.abs(x / 0.2) ** 3), 0.012, 2.6]), { around: 20, along: 5 }), dark);
-  const box = facing([0.075, 0.76, 0.487], [0, 0.18, -1]);
-  b.add('trim', b.box([0.15, 0.12, 0.014], [0, 0, 0.002], [0, 0, 0], 0.012).applyMatrix4(box), tint(LOOK.smooth, 0x9a907f));
-  b.add('trim', b.box([0.036, 0.013, 0.008], [0, 0.042, 0.011], [0, 0, 0], 0.003).applyMatrix4(box), LOOK.black);
-  const key = facing([-0.085, 0.83, 0.476], [0, 0.35, -1]);
-  b.add('trim', b.drum(0.021, 0.01, [0, 0, 0.004], 'z', 30, 0.92).applyMatrix4(key), LOOK.black);
-  b.add('trim', b.drum(0.011, 0.004, [0, 0, 0.01], 'z', 24).applyMatrix4(key), LOOK.steel);
-  b.add('trim', b.box([0.003, 0.026, 0.034], [0, 0, 0.028], [0, 0, 0], 0.0012).applyMatrix4(key), LOOK.rubber);
-  b.add('trim', b.tube([[-0.02, 0.7, 0.485], [-0.02, 0.695, 0.452], [-0.02, 0.712, 0.44]], 0.0055, 10), LOOK.chrome);
-  mark(b, 'simoy', 0.12, facing([0, 0.78, 0.5645], [0, 0.2, 1]));
-  b.both('trim', loft(b, 'x', [[0.1, 0.565, 0.86, 0.01, 0.012, 2.2], [0.135, 0.555, 0.86, 0.018, 0.024, 2.4], [0.17, 0.53, 0.86, 0.008, 0.012, 2.2]], { around: 18 }), LOOK.amber);
+  b.add('trim', loft(b, 'z', [[-0.5, 0.115, 0.265, 0.035, 0.062, 3.4], [-0.42, 0.12, 0.265, 0.042, 0.085, 3.4], [-0.2, 0.12, 0.28, 0.042, 0.07, 3.4], [-0.02, 0.12, 0.295, 0.042, 0.088, 3.4], [0.06, 0.115, 0.295, 0.03, 0.06, 3.4]], { around: 28, along: 4 }), tint(LOOK.cast, 0x55585a));
+  b.add('trim', b.box([0.09, 0.12, 0.26], [0.12, 0.42, -0.36], [0.12, 0, 0], 0.03), DARK);
+  b.add('trim', b.box([0.16, 0.16, 0.22], [0, 0.33, -0.04], [0, 0, 0], 0.04), LOOK.cast);
+  b.add('trim', b.box([0.05, 0.16, 0.16], [-0.12, 0.31, -0.03], [0, 0, 0], 0.03), DARK);
+  for (let i = 0; i < 5; i++) b.add('trim', b.box([0.006, 0.006, 0.11], [-0.147, 0.265 + i * 0.022, -0.03], [0, 0, 0], 0.002), LOOK.steel);
+  b.add('trim', b.tube([[-0.06, 0.24, 0.0], [-0.12, 0.2, -0.08], [-0.145, 0.24, -0.2]], 0.015, 10), LOOK.steel);
+  const muffler = (g) => g.rotateY(-Math.PI / 2).rotateX(0.27).translate(-0.155, 0.185, 0);
+  b.add('trim', muffler(turned(b, [[-0.66, 0.018], [-0.665, 0.03], [-0.65, 0.05], [-0.6, 0.056], [-0.32, 0.056], [-0.22, 0.034], [-0.18, 0.016]], 24)), LOOK.black);
+  b.add('trim', b.box([0.012, 0.075, 0.26], [-0.21, 0.325, -0.46], [0.27, 0, 0], 0.005), LOOK.alloy);
+  shock(b, [0.115, 0.32, rear - 0.05], [0.115, 0.66, rear + 0.03], 0.026, LOOK.red);
+  b.add('trim', b.tube([[-0.09, 0.3, -0.05], [-0.09, radius, rear]], 0.018, 8), LOOK.black);
+  b.add('trim', b.drum(0.012, 0.22, [0, radius, rear], 'x', 10), LOOK.steel);
+  mudguard(b, 'trim', DARK, { y: radius, z: rear, r: 0.285, width: 0.055, from: -1.2, to: 0.3 });
+}
 
-  // Floor with rubber strips, then the seat pedestal and rear body.
-  b.add('trim', b.box([0.34, 0.05, 0.5], [0, 0.29, 0.34], [0, 0, 0], 0.02), dark);
-  for (let i = -3; i <= 3; i++) if (i) b.add('trim', b.box([0.012, 0.006, 0.34], [i * 0.038, 0.317, 0.32], [0, 0, 0], 0.0025), LOOK.rubber);
-  b.add('trim', loft(b, 'y', [[0.28, 0, 0.04, 0.15, 0.07, 3], [0.5, 0, 0.0, 0.14, 0.07, 3], [0.74, 0, -0.03, 0.12, 0.09, 3]], { around: 28, along: 4 }), dark);
-  b.add('paint', loft(b, 'z', [[-0.84, 0, 0.69, 0.05, 0.035, 2.4], [-0.72, 0, 0.67, 0.115, 0.08, 2.5], [-0.45, 0, 0.62, 0.16, 0.125, 2.6], [-0.15, 0, 0.56, 0.165, 0.16, 2.6], [0.03, 0, 0.54, 0.13, 0.13, 2.6]], { around: 36, along: 6 }));
-  b.add('trim', loft(b, 'z', [[-0.78, 0, 0.79, 0.05, 0.02, 2.6], [-0.7, 0, 0.785, 0.115, 0.04, 2.7], [-0.42, 0, 0.77, 0.14, 0.048, 2.7], [-0.2, 0, 0.745, 0.145, 0.046, 2.7], [0.0, 0, 0.74, 0.105, 0.04, 2.6], [0.06, 0, 0.735, 0.05, 0.02, 2.4]], { around: 32, along: 5 }), tint(LOOK.seat, 0x3a2a20));
-  b.add('trim', loft(b, 'x', [[-0.08, -0.81, 0.69, 0.014, 0.016, 2.4], [0, -0.84, 0.69, 0.02, 0.026, 2.4], [0.08, -0.81, 0.69, 0.014, 0.016, 2.4]], { around: 18 }), LOOK.tail);
-  b.add('trim', b.tube([[0.12, 0.76, -0.45], [0.13, 0.8, -0.68], [0.07, 0.82, -0.8], [-0.07, 0.82, -0.8], [-0.13, 0.8, -0.68], [-0.12, 0.76, -0.45]], 0.01, 10), LOOK.chrome);
-
-  b.add('trim', b.box([0.09, 0.15, 0.44], [0.12, 0.3, -0.25], [0.04, 0, 0], 0.05), LOOK.cast);
-  b.add('trim', b.drum(0.085, 0.03, [0.165, 0.3, -0.08], 'x', 28, 0.9), LOOK.black);
-  b.add('trim', turned(b, [[-0.62, 0.02], [-0.615, 0.042], [-0.59, 0.052], [-0.28, 0.052], [-0.2, 0.03], [-0.17, 0.015]], 22).rotateY(-Math.PI / 2).rotateX(0.12).translate(-0.15, 0.24, 0), LOOK.black);
-  b.both('trim', b.tube([[0.11, 0.3, rear - 0.04], [0.11, 0.6, rear + 0.02]], 0.017, 10), LOOK.steel);
-  mudguard(b, 'trim', LOOK.plastic, { y: radius, z: rear, r: 0.295, width: 0.06, from: -1.7, to: -0.1 });
-  b.add('trim', b.box([0.19, 0.11, 0.004], [0, 0.55, -0.83], [0.3, 0, 0], 0.002), { color: 0xd8d8d2, rough: 0.5 });
+function buildApron(b) {
+  // Stations run from under the bar to the floor; corners from the centre line round to the leg shield's edge.
+  const apron = sheet([
+    [[0, 0.945, 0.585], [0.07, 0.95, 0.57], [0.13, 0.955, 0.525], [0.15, 0.95, 0.475]],
+    [[0, 0.815, 0.665], [0.09, 0.84, 0.63], [0.185, 0.875, 0.545], [0.205, 0.87, 0.465]],
+    [[0, 0.69, 0.71], [0.09, 0.735, 0.668], [0.218, 0.79, 0.555], [0.232, 0.78, 0.462]],
+    [[0, 0.585, 0.7], [0.078, 0.62, 0.665], [0.2, 0.66, 0.565], [0.218, 0.65, 0.465]],
+    [[0, 0.5, 0.655], [0.055, 0.5, 0.64], [0.155, 0.49, 0.565], [0.182, 0.48, 0.468]],
+    [[0, 0.43, 0.615], [0.045, 0.41, 0.605], [0.12, 0.35, 0.555], [0.155, 0.335, 0.46]],
+  ]);
+  b.both('paint', panels(b, apron, [0, 2.45], [0, 3], { along: 7 }));
+  b.both('trim', panels(b, apron, [2.45, 5], [0, 2], { along: 6 }), DARK);
+  b.both('paint', panels(b, apron, [2.45, 5], [2, 3], { along: 6 }));
+  // The twin lamps slant up and out along the lower edge of the paint, each under a thin light line.
+  b.both('trim', inlay(b, apron, [[2.72, 0.06], [2.0, 1.86], [2.52, 1.9], [3.35, 0.1]], 0.003), LOOK.gloss);
+  b.both('trim', inlay(b, apron, [[2.9, 0.16], [2.22, 1.62], [2.44, 1.66], [3.2, 0.2]], 0.006), LOOK.headlamp);
+  b.both('trim', inlay(b, apron, [[1.75, 1.3], [1.35, 2.0], [1.52, 2.0], [1.95, 1.3]], 0.004), LOOK.amber);
+  b.both('trim', inlay(b, apron, [[0.35, 0.0], [0.55, 0.55], [1.55, 0.3], [1.75, 0.0]], 0.003), DARK); // slim centre strip
+  // Dark inside: a pocket on the left, the key on the right and a bag hook between.
+  const inner = sheet([
+    [[0, 0.945, 0.585], [0.13, 0.955, 0.525], [0.15, 0.95, 0.475]],
+    [[0, 0.965, 0.495], [0.12, 0.96, 0.48], [0.158, 0.93, 0.47]],
+    [[0, 0.83, 0.462], [0.15, 0.84, 0.446], [0.205, 0.87, 0.465]],
+    [[0, 0.7, 0.468], [0.17, 0.73, 0.446], [0.232, 0.78, 0.462]],
+    [[0, 0.55, 0.468], [0.16, 0.58, 0.446], [0.218, 0.65, 0.465]],
+    [[0, 0.33, 0.452], [0.12, 0.33, 0.446], [0.155, 0.335, 0.46]],
+  ]);
+  b.both('trim', panels(b, inner, [0, 5], [0, 2], { along: 5 }), tint(LOOK.plastic, 0x64676b));
+  b.add('trim', inlay(b, inner, [[1.2, 0.3], [1.2, 1.0], [2.6, 1.0], [2.6, 0.25]], 0.004), LOOK.gap);
+  b.add('trim', inlay(b, inner, [[1.2, 0.3], [1.2, 1.0], [1.38, 1.0], [1.38, 0.29]], 0.009), LOOK.smooth);
+  const key = facing([-0.085, 0.885, 0.462], [0, 0.35, -1]);
+  b.add('trim', b.drum(0.022, 0.012, [0, 0, 0.004], 'z', 28, 0.92).applyMatrix4(key), LOOK.black);
+  b.add('trim', b.drum(0.0145, 0.012, [0, 0, 0.012], 'z', 24, 0.9).applyMatrix4(key), LOOK.smooth);
+  b.add('trim', b.box([0.005, 0.026, 0.008], [0, 0, 0.02], [0, 0, 0], 0.002).applyMatrix4(key), LOOK.steel);
+  b.add('trim', b.tube([[0, 0.76, 0.468], [0, 0.752, 0.44], [0, 0.77, 0.43]], 0.0055, 8), LOOK.black);
 }

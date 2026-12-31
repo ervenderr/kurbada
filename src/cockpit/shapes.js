@@ -1,5 +1,6 @@
 // Shapes the bikes are made of: lofts through cross-sections, bevelled plates, and smooth skins around distance fields.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { curve, patch, steps } from '../vehicles/geometry.js';
 
 const TAU = Math.PI * 2;
@@ -23,6 +24,28 @@ export function loft(b, axis, rows, { around = 28, along = 6, arc = [0, TAU], sp
   };
   const mid = (first + last) / 2;
   return patch(fn, steps(first, last, Math.max(2, b.n((sorted.length - 1) * along))), steps(...arc, Math.max(6, b.n(around))), { from: PLACE[axis](mid, at[0](mid), at[1](mid)), inside });
+}
+
+// A creased body panel. Each station is a line of [x, y, z] corners and all have the same number: smooth from station to
+// station, straight from corner to corner. Returns the surface (u: station, v: corner) -> [x, y, z].
+export function sheet(stations) {
+  const last = stations[0].length - 1;
+  const corners = stations[0].map((_, c) => [0, 1, 2].map((a) => curve(stations.map((s, i) => [i, s[c][a]]))));
+  return (u, v) => {
+    const c = Math.max(0, Math.min(last - 1, Math.floor(v)));
+    return [0, 1, 2].map((a) => THREE.MathUtils.lerp(corners[c][a](u), corners[c + 1][a](u), v - c));
+  };
+}
+// The panels between corners `from` and `to` of a sheet, each with its own normals so the creases stay sharp.
+export function panels(b, surface, [u0, u1], [from, to], { along = 4, lift = 0 } = {}) {
+  const us = steps(u0, u1, Math.max(2, b.n((u1 - u0) * along)));
+  return mergeGeometries(steps(from, to, to - from).slice(0, -1).map((c) => patch(surface, us, [c, c + 1], { from: [0, ...surface((u0 + u1) / 2, (from + to) / 2).slice(1)], lift })));
+}
+// A four-sided piece lying on a sheet: lamps, stripes, badges' backgrounds. Corners [u, v] go round it.
+export function inlay(b, surface, [p, q, r, s], lift = 0.003) {
+  const { lerp } = THREE.MathUtils;
+  const fn = (i, j) => surface(...[0, 1].map((a) => lerp(lerp(p[a], q[a], i), lerp(s[a], r[a], i), j)));
+  return patch(fn, steps(0, 1, b.n(8)), steps(0, 1, b.n(5)), { from: [0, ...fn(0.5, 0.5).slice(1)], lift });
 }
 
 // A flat plate with bevelled edges, drawn in x, y and `depth` thick along z.

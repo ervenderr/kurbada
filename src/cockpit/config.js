@@ -33,36 +33,37 @@ export const SELF_SHADOW = { size: 1024, half: 0.85, softness: 1.3 };
 export const SKIN = { hand: 0.0046, body: 0.021, cheapHand: 0.0095, cheapBody: 0.045 }; // metres between points of the rider's surface
 export const FUEL = { full: 0.82, range: 260000 }; // share of a tank at the start, metres per tank
 
-// Where each bike's parts sit. axle: height is the wheel radius. grip: middle of the left grip.
+// Where each bike's parts sit, from the real bikes' wheelbase, tyre sizes, width and height. axle: height is the wheel
+// radius, the mean of the two tyres. grip: middle of the left grip. Idle and redline are estimates; max is the end of the scale.
 export const RIGS = {
-  scooter: {
-    grip: { x: 0.292, y: 1.0, z: 0.4, sweep: 0.3, drop: 0.07 },
+  scooter: { // Honda Click125
+    grip: { x: 0.262, y: 0.99, z: 0.4, sweep: 0.3, drop: 0.07 },
     steer: { y: 0.98, z: 0.5, rake: 0.46 },
-    wheels: { radius: 0.265, front: 0.86, rear: -0.42, frontWidth: 0.09, rearWidth: 0.1, rim: 0.185, style: 'alloy' },
-    lever: { left: 0x1b1c1e, right: 0x1b1c1e },
-    mirror: { at: [0.375, 1.19, 0.52], size: [0.066, 0.043], shape: 2.6 },
-    hip: [0.1, 0.86, -0.17], knee: [0.17, 0.76, 0.27], foot: [0.13, 0.34, 0.26], toe: [0.14, 0.33, 0.43],
-    rpm: { idle: 1600, red: 8500, max: 9500 },
-    paint: 0x8d1f1c, glove: 0x85898c, jacket: 0x4a5560,
-  },
-  underbone: {
-    grip: { x: 0.297, y: 1.0, z: 0.42, sweep: 0.26, drop: 0.1 },
-    steer: { y: 0.98, z: 0.515, rake: 0.45 },
-    wheels: { radius: 0.29, front: 0.88, rear: -0.41, frontWidth: 0.09, rearWidth: 0.12, rim: 0.222, style: 'alloy' },
+    wheels: { radius: 0.255, front: 0.86, rear: -0.42, frontWidth: 0.08, rearWidth: 0.09, rim: 0.182, style: 'mag' },
     lever: { left: 0xaab0b4, right: 0xaab0b4 },
-    mirror: { at: [0.365, 1.185, 0.53], size: [0.068, 0.042], shape: 3.4 },
-    hip: [0.1, 0.87, -0.2], knee: [0.2, 0.68, 0.2], foot: [0.19, 0.3, 0.0], toe: [0.2, 0.28, 0.18],
-    rpm: { idle: 1500, red: 10500, max: 12000 },
-    paint: 0x15428f, glove: 0x1d4c9c, jacket: 0x4a4d52,
+    mirror: { at: [0.36, 1.19, 0.5], size: [0.07, 0.041], shape: 3, skew: 0.2 },
+    hip: [0.1, 0.86, -0.17], knee: [0.17, 0.76, 0.27], foot: [0.13, 0.36, 0.26], toe: [0.14, 0.35, 0.43],
+    rpm: { idle: 1700, red: 9500, max: 10000 },
+    paint: 0xdcdcd8, coat: 1, glove: 0x85898c, jacket: 0x4a5560, // pearl white
   },
-  big: {
-    grip: { x: 0.345, y: 1.06, z: 0.44, sweep: 0.24, drop: 0.07 },
-    steer: { y: 1.02, z: 0.6, rake: 0.43 },
-    wheels: { radius: 0.315, front: 1.0, rear: -0.42, frontWidth: 0.12, rearWidth: 0.17, rim: 0.225, style: 'alloy' },
+  underbone: { // Suzuki Raider R150 Fi
+    grip: { x: 0.262, y: 0.955, z: 0.42, sweep: 0.26, drop: 0.1 },
+    steer: { y: 0.94, z: 0.515, rake: 0.45 },
+    wheels: { radius: 0.284, front: 0.88, rear: -0.4, frontWidth: 0.07, rearWidth: 0.08, rim: 0.222, style: 'mag' },
     lever: { left: 0xaab0b4, right: 0xaab0b4 },
-    mirror: { at: [0.405, 1.235, 0.55], size: [0.052, 0.052], shape: 2 },
-    hip: [0.12, 0.9, -0.22], knee: [0.23, 0.72, 0.2], foot: [0.21, 0.36, -0.1], toe: [0.22, 0.33, 0.08],
-    rpm: { idle: 1300, red: 9500, max: 11000 },
-    paint: 0x1f4a37, glove: 0x6b4a2c, jacket: 0x5c4630,
+    mirror: { at: [0.35, 1.15, 0.52], size: [0.068, 0.036], shape: 3.4, skew: 0.28 },
+    hip: [0.1, 0.87, -0.2], knee: [0.17, 0.68, 0.2], foot: [0.17, 0.32, -0.02], toe: [0.18, 0.3, 0.16],
+    rpm: { idle: 1500, red: 11500, max: 13000 },
+    paint: 0x0f3fa6, coat: 1, glove: 0x1d4c9c, jacket: 0x4a4d52, // metallic blue
+  },
+  big: { // Kawasaki Dominar 400
+    grip: { x: 0.334, y: 1.05, z: 0.45, sweep: 0.3, drop: 0.05 },
+    steer: { y: 1.02, z: 0.63, rake: 0.43 },
+    wheels: { radius: 0.3, front: 0.993, rear: -0.46, frontWidth: 0.11, rearWidth: 0.15, rim: 0.217, style: 'mag' },
+    lever: { left: 0xaab0b4, right: 0xaab0b4 },
+    mirror: { at: [0.405, 1.225, 0.55], size: [0.066, 0.042], shape: 3.2, skew: 0.24 },
+    hip: [0.12, 0.9, -0.22], knee: [0.24, 0.72, 0.2], foot: [0.21, 0.36, -0.1], toe: [0.22, 0.33, 0.08],
+    rpm: { idle: 1500, red: 9500, max: 11000 },
+    paint: 0x54585d, coat: 0.35, glove: 0x4b4d50, jacket: 0x33363a, // matte charcoal
   },
 };

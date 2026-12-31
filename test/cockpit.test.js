@@ -8,7 +8,7 @@ import { createAutopilot } from '../src/core/autopilot.js';
 import { CAMERA, RIGS } from '../src/cockpit/config.js';
 import { needleAngle, onChange, readout } from '../src/cockpit/gauges.js';
 import { create as createCockpit } from '../src/cockpit/index.js';
-import { gripFrame, mirrorFrame } from '../src/cockpit/parts.js';
+import { gripFrame, mirrorFrame, mirrorGlass, mirrorPlace } from '../src/cockpit/parts.js';
 import { limb, skin } from '../src/cockpit/shapes.js';
 import { headless, realRoute } from './world.js';
 
@@ -231,6 +231,25 @@ test('a fall lowers and tips the view without spinning it, however far the bike 
   assert.ok(between(yawOf(camera), yaw) < 0.4, 'the view spun');
 });
 
+// The makers' figures for the Philippine models; idle and redline are the lead's estimates.
+const REAL = {
+  scooter: { idle: 1700, red: 9500, wheelbase: 1.28, tyre: 0.255, width: 0.679, height: 1.062 },
+  underbone: { idle: 1500, red: 11500, wheelbase: 1.28, tyre: 0.284, width: 0.675, height: 0.98 },
+  big: { idle: 1500, red: 9500, wheelbase: 1.453, tyre: 0.3, width: 0.836, height: 1.112 },
+};
+for (const [kind, real] of Object.entries(REAL)) {
+  test(`${kind}: the rig has the real bike's revs and size`, () => {
+    const { rpm, wheels, grip } = RIGS[kind];
+    assert.deepEqual([rpm.idle, rpm.red], [real.idle, real.red]);
+    assert.ok(rpm.max > rpm.red);
+    assert.ok(Math.abs(wheels.front - wheels.rear - real.wheelbase) < 1e-6);
+    assert.ok(Math.abs(wheels.radius - real.tyre) < 0.01);
+    const end = new THREE.Vector3(0.0888, 0, 0).applyMatrix4(gripFrame(RIGS[kind]));
+    assert.ok(Math.abs(end.x * 2 - real.width) < 0.05, `${(end.x * 2).toFixed(3)} m wide`);
+    assert.ok(grip.y < real.height, 'grips above the top of the bike');
+  });
+}
+
 test('gauges read the bike and are redrawn only when a shown value changes', () => {
   const bike = { kind: 'big', speed: 25, rpm: 5500, gear: 4, s: 1000 };
   assert.deepEqual(readout(bike), { speed: 90, rpm: 20, gear: 4, fuel: 7, trip: 10 });
@@ -250,6 +269,20 @@ test('the right grip mirrors the left one', () => {
     const left = new THREE.Vector3(0.05, 0.01, 0.03).applyMatrix4(gripFrame(rig));
     const right = new THREE.Vector3(-0.05, 0.01, 0.03).applyMatrix4(mirrorFrame(gripFrame(rig)));
     assert.ok(right.distanceTo(left.multiply(new THREE.Vector3(-1, 1, 1))) < 1e-9);
+  }
+});
+
+test('both mirror glasses fill their own swept-up head', () => {
+  for (const rig of Object.values(RIGS)) {
+    const place = mirrorPlace(rig, new THREE.Vector3(0, 1.36, -0.1));
+    const boxes = [1, -1].map((side) => new THREE.Box3().setFromBufferAttribute(mirrorGlass(rig, side).applyMatrix4(side > 0 ? place : mirrorFrame(place)).attributes.position));
+    const outer = [1, -1].map((side) => { // height of the outermost point
+      const { position } = mirrorGlass(rig, side).applyMatrix4(side > 0 ? place : mirrorFrame(place)).attributes;
+      let best = 0;
+      for (let i = 0; i < position.count; i++) if (Math.abs(position.getX(i)) > Math.abs(position.getX(best))) best = i;
+      return position.getY(best);
+    });
+    assert.ok(Math.abs(boxes[0].max.x + boxes[1].min.x) < 1e-6 && Math.abs(outer[0] - outer[1]) < 0.01, `${outer}`);
   }
 });
 
