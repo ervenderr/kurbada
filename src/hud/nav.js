@@ -87,10 +87,11 @@ export function createTrip(route, pace) {
       t = { from: s, s, seconds: 0, metres: 0, top: 0, falls: 0, own: 0, expected: 0 };
     },
     step(s, speed, dt) {
-      if (Math.abs(s - t.s) > TRIP.jump) trip.begin(s);
-      const fade = Math.exp(-dt / PACE.memory);
-      t.own = t.own * fade + dt;
-      t.expected = Math.max(0, t.expected * fade + pace.between(t.s, s));
+      if (Math.abs(s - t.s) < TRIP.jump) {
+        const fade = Math.exp(-dt / PACE.memory);
+        t.own = t.own * fade + dt;
+        t.expected = Math.max(0, t.expected * fade + pace.between(t.s, s));
+      }
       t.metres += speed * dt;
       t.seconds += dt;
       t.top = Math.max(t.top, speed);

@@ -75,7 +75,7 @@ test('a ride on the real bike: ETA, distance left and finish statistics', () => 
   assert.equal(stats.falls, 0);
 });
 
-test('finish statistics count falls and start again after a restart', () => {
+test('finish statistics count falls, survive being moved after one, and start again on a restart', () => {
   const trip = createTrip(route, pace);
   trip.begin(3000);
   for (let i = 1; i <= 600; i++) trip.step(3000 + i / 6, 10, 1 / 60);
@@ -83,7 +83,11 @@ test('finish statistics count falls and start again after a restart', () => {
   trip.fall();
   assert.equal(trip.stats.falls, 2);
   assert.ok(Math.abs(trip.stats.seconds - 10) < 1e-6 && Math.abs(trip.stats.average - 10) < 1e-6);
-  trip.step(500, 0, 1 / 60); // moved by a restart
+  const before = trip.secondsLeft;
+  trip.step(3400, 0, 1 / 60); // stood up further along
+  assert.ok(Math.abs(trip.stats.metres - 100) < 1e-6 && trip.stats.falls === 2);
+  assert.ok(trip.secondsLeft < before && trip.secondsLeft > before * 0.9);
+  trip.begin(500);
   assert.deepEqual([trip.stats.falls, trip.stats.from, trip.stats.metres], [0, 500, 0]);
   assert.equal(createTrip(route, pace).stats.average, 0);
 });
