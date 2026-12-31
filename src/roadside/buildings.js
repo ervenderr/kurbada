@@ -92,7 +92,7 @@ export function motorcycle(m, x, y, z, yaw, tint) {
 const BIKE_PAINT = [0xb3131b, 0x1b1d22, 0x1c4fa1, 0xd9dcdf, 0xe06c1a, 0x2f6f3a];
 
 const MAKERS = {
-  house(m, signs, f, rnd) {
+  *house(m, signs, f, rnd) {
     const high = rnd.range(2.6, 3);
     const [layer, tint] = rnd.pick(ROOFS);
     const raw = rnd.chance(0.42); // many houses are never painted
@@ -111,6 +111,7 @@ const MAKERS = {
     m.box(0.05, 1, 1.1, { x: -f.w / 2, z: 0, y: 1, ...DARK });
     if (rnd.chance(0.7)) gable(m, f.w, depth, { y: high, rise: rnd.range(1, 1.5), layer, tint, wall });
     else lean(m, f.w + 0.9, depth + 1, { y: high + 0.02, rise: 0.9, layer, tint });
+    yield;
     // the porch
     lean(m, f.w * 0.8, 1.7, { y: high - 0.55, z: depth / 2 + 0.8, rise: 0.4, layer: 'iron', tint: 0xffffff });
     for (const x of [-1, 1]) m.box(0.12, high - 0.6, 0.12, { x: x * f.w * 0.37, z: depth / 2 + 1.5, layer: 'concrete', skip: 'yY' });
@@ -119,13 +120,14 @@ const MAKERS = {
     if (f.front < 11) {
       apron(m, f, 1.6);
       if (rnd.chance(0.55)) laundry(m, f.w * 0.3, f.d / 2 + 0.7, 2.8, rnd);
+      yield;
       if (rnd.chance(0.5)) motorcycle(m, -f.w * 0.3, f.road - f.floor > -0.5 ? 0.02 : 0, f.d / 2 - 0.7, 1.2, rnd.pick(BIKE_PAINT));
     }
     m.tube([[f.w / 2 - 0.3, high, 0.4], [f.w / 2 - 0.3, high + 2.4, 0.4]], 0.025, 4, { tint: 0x999a98, metal: 0.8, rough: 0.5 }); // aerial
     for (let i = 0; i < 4; i++) m.box(0.9 - i * 0.16, 0.02, 0.02, { x: f.w / 2 - 0.3, z: 0.4, y: high + 1.8 + i * 0.16, tint: 0xa5a6a4, metal: 0.8, rough: 0.5 });
   },
 
-  store(m, signs, f, rnd) {
+  *store(m, signs, f, rnd) {
     const high = 2.7;
     const wall = rnd.chance(0.25) ? { layer: 'sawali' } : { layer: 'plaster', tint: rnd.pick(PAINT) };
     plinth(m, f);
@@ -142,6 +144,7 @@ const MAKERS = {
     for (let x = -w / 2 + 0.3; x < w / 2 - 0.1; x += 0.3) m.box(0.02, 1.2, 0.02, { x, z: z + 0.02, y: 1.02, tint: 0xd9d9d2, rough: 0.5, skip: 'yYZ' });
     for (let y = 1.3; y < 2.2; y += 0.3) m.box(w, 0.02, 0.02, { z: z + 0.02, y, tint: 0xd9d9d2, rough: 0.5, skip: 'Z' });
     board(signs, PICTURE.posters, 0, 0.12, z + 0.075, w * 0.86, 0.78);
+    yield;
     const [layer, tint] = rnd.pick(ROOFS);
     lean(m, w + 0.7, f.d + 1.3, { y: high - 0.28, z: 0.15, rise: 0.85, layer, tint });
     for (const x of [-1, 1]) m.box(0.09, high - 0.25, 0.09, { x: x * (w / 2 + 0.1), z: f.d / 2 + 0.55, ...WOOD, skip: 'yY' });
@@ -151,6 +154,7 @@ const MAKERS = {
     board(signs, PICTURE.shop(f.sign), 0, ty + 0.03, tz, 3, 1.5);
     bench(m, -w * 0.25, f.d / 2 + 0.1, 1.5);
     m.box(0.9, 0.75, 0.55, { x: w * 0.3, z: f.d / 2 - 0.3, tint: rnd.pick([0xc8102e, 0x2a62c9, 0xeceae2]), rough: 0.35 }); // ice chest
+    yield;
     if (rnd.chance(0.6)) motorcycle(m, w / 2 + 1, m.ground(w / 2 + 1, f.d / 2 + 0.3), f.d / 2 + 0.3, 0.3, rnd.pick(BIKE_PAINT));
   },
 
@@ -221,7 +225,7 @@ const MAKERS = {
   },
 
   // Fruit and buko stand: a sloping counter under a scrap roof.
-  stall(m, signs, f, rnd) {
+  *stall(m, signs, f, rnd) {
     const [w, d] = [f.w, f.d];
     apron(m, f, w);
     for (const x of [-1, 1]) for (const z of [-1, 1]) m.tube([[(x * w) / 2, f.low - f.floor - 0.5, (z * d) / 2], [(x * w) / 2, z > 0 ? 2.2 : 2.55, (z * d) / 2]], 0.055, 5, POLE);
@@ -233,13 +237,14 @@ const MAKERS = {
       const y = 1.08 - Math.floor(i / 11) * 0.07;
       m.tube([[x, y - 0.12, z], [x, y - 0.02, z], [x, y + 0.13, z]], [0.05, 0.12, 0.03], 6, { tint: i % 3 ? 0x7f9b3a : 0xd9b52c, rough: 0.5 });
     }
+    yield;
     m.box(3.1, 1.6, 0.04, { y: 2.12, z: d / 2 + 0.5, ...WOOD, shade: 0.6 });
     board(signs, PICTURE.stall, 0, 2.17, d / 2 + 0.53, 3, 1.5);
     bench(m, w * 0.2, -d * 0.2, 1.6);
   },
 
   // Tyre repair, the shop every mountain road has.
-  shop(m, signs, f, rnd) {
+  *shop(m, signs, f, rnd) {
     const [w, d] = [f.w, f.d];
     plinth(m, f);
     apron(m, f, w);
@@ -250,10 +255,12 @@ const MAKERS = {
     m.box(3.1, 1.6, 0.04, { y: 2.3, z: d / 2 + 0.44, ...WOOD, shade: 0.6 });
     board(signs, PICTURE.vulcanizing, 0, 2.35, d / 2 + 0.47, 3, 1.5);
     m.box(1.6, 0.8, 0.6, { x: -w / 2 + 1.1, z: -d / 2 + 0.6, ...WOOD });
+    yield;
     for (let i = 0; i < 7; i++) {
       const [x, y, z, r] = [w / 2 - 0.55 - Math.floor(i / 4) * 0.75, 0.1 + (i % 4) * 0.19, d / 2 - 0.5, 0.29];
       m.tube(Array.from({ length: 13 }, (_, k) => [x + Math.cos((k / 12) * 6.283) * r, y, z + Math.sin((k / 12) * 6.283) * r]), 0.09, 5, { tint: 0x151516, rough: 0.9 });
     }
+    yield;
     motorcycle(m, -0.4, 0, d / 2 - 1, 1.3, rnd.pick(BIKE_PAINT));
   },
 

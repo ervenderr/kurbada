@@ -61,13 +61,13 @@ export function* scatter(route, plan, { index, from, to }) {
       const lie = row.sides[side];
       const back = sightSetback(row.curvature, side);
       const village = settled(s) && lie.near > -1.1; // nobody tends a cut bank
-      for (const [low, high, chance] of village ? [[5.9, 7.4, 0.7], [7, 9, 0.45], [8, 13, 0.6], [13, 21, 0.6]] : [[5.9, 7, 1], [6.4, 7.8, 0.95], [7, 10, 1], [10, 15, 0.95], [15, 25, 0.9]]) {
+      for (const [low, high, chance] of village ? [[5.9, 7.4, 0.7], [7, 9, 0.45], [8, 13, 0.6], [13, 21, 0.6]] : [[5.9, 6.8, 1], [6.2, 7.6, 1], [6.6, 9, 1], [7, 10, 1], [10, 15, 0.95], [15, 25, 0.9]]) {
         if (!rnd.chance(chance)) continue;
         let d = rnd.range(low, high);
         route.place(s, side * d, p);
         const wild = patches(p.x, p.z, 16);
         const verge = d < 7.4;
-        const size = (verge ? rnd.range(0.32, 0.62) : rnd.range(0.7, 1.12)) * (d < 6.6 + back ? 0.6 : 1);
+        const size = (verge ? rnd.range(0.32, 0.62) : rnd.range(0.7, 1.12)) * (d < 6.6 + back ? 0.7 : 1);
         const roll = rnd();
         const shady = lie.fall < -2 || wild > 0.68;
         let name = 'cogonA';

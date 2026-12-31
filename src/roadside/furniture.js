@@ -51,7 +51,7 @@ export function* barrier(m, route, piece) {
     // Painted in 2 m blocks, yellow and black, as on mountain bends.
     for (let s = from; s < to - 0.01; s += 2) {
       const block = Math.round(s / 2);
-      sweep(m, route, { from: s, to: Math.min(to, s + 2), side }, WALL, { layer: 'concrete', tint: block % 2 ? YELLOW : 0x3b352c, rough: 0.9 }, { step: 1 });
+      sweep(m, route, { from: s, to: Math.min(to, s + 2), side }, WALL, { ...(block % 2 ? { layer: 'plaster', tint: 0xf0b820 } : { layer: 'concrete', tint: 0x6a6358 }), rough: 0.9 }, { step: 1 });
       if (block % 10 === 0) yield;
     }
     for (const [s, there] of [[from, first], [to, last]]) {

@@ -140,10 +140,11 @@ test('near plants stay under 3000 triangles', () => {
 });
 
 test('building a chunk hands back control within a millisecond', () => {
-  const jobs = { plants: () => scatter(route, plan, chunk(12)), 'built things': function* built() {
-    const { solid } = yield* construct(route, plan, chunk(24)); // has a cafe, the largest building
+  const built = (index) => function* steps() {
+    const { solid } = yield* construct(route, plan, chunk(index));
     yield* solid.done();
-  } };
+  };
+  const jobs = { plants: () => scatter(route, plan, chunk(12)), 'a cafe': built(24), 'a village': built(36) };
   for (const [name, job] of Object.entries(jobs)) {
     const best = []; // of several runs: the steps are the same each time, the machine's pauses are not
     for (let n = 0; n < 6; n++) {

@@ -107,7 +107,7 @@ function grass(cell, { height, width, cards = 3, lean = 0.16 }) {
   for (let i = 0; i < cards; i++) {
     const a = (i / cards) * Math.PI + 0.3;
     const out = around(a + Math.PI / 2, 0).multiplyScalar(i % 2 ? lean : -lean).add(UP);
-    s.leaf(cell, v(0, -0.12, 0).addScaledVector(around(a + Math.PI / 2), i % 2 ? 0.12 : -0.12), out, around(a), { length: height, width, steps: 2, droop: 0.04, sway: [0, 0.16], shade: [0.42, 1.08], flip: i % 2 === 1 });
+    s.leaf(cell, v(0, -0.12, 0).addScaledVector(around(a + Math.PI / 2), i % 2 ? 0.12 : -0.12), out, around(a), { length: height, width, steps: 2, droop: 0.04, sway: [0, 0.16], shade: [0.65, 1.08], flip: i % 2 === 1 });
   }
   return s.done();
 }

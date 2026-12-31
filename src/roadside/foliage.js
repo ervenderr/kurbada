@@ -87,7 +87,7 @@ const FAR_PLACE = `
 vec2 toward = normalize(uEye.xz - iPlace.xz + 0.001);
 vec3 right = vec3(toward.y, 0.0, -toward.x);
 vec3 wide = right * position.x * iPlace.w;
-transformed = iPlace.xyz + wide + vec3(0.0, position.y * iShape.x + dot(lean(), wide.xz), 0.0);
+transformed = iPlace.xyz + wide + vec3(0.0, position.y * iShape.x + 0.6 * dot(lean(), wide.xz), 0.0);
 vMapUv = iRect.xy + vec2(position.x + 0.5, position.y) * iRect.zw;
 vAlphaMapUv = vMapUv;
 vCard = vec2(position.x * 2.0, position.y);
@@ -96,7 +96,7 @@ vPlant = vec3(iShape.y, 1.0, gone);
 if (gone <= 0.0) transformed = vec3(0.0, -1.0e5, 0.0);`;
 const FAR_NORMAL = `
 vec2 toward = normalize(uEye.xz - iPlace.xz + 0.001);
-vec3 objectNormal = normalize(vec3(toward.y, 0.0, -toward.x) * position.x * 1.7 + vec3(toward.x, 0.0, toward.y) * 0.55 + vec3(0.0, position.y * 1.5 - 0.2, 0.0));`;
+vec3 objectNormal = normalize(vec3(toward.y, 0.0, -toward.x) * position.x * 1.7 + vec3(toward.x, 0.0, toward.y) * 0.55 + vec3(0.0, position.y * 1.5 - 0.2 + (iShape.x < 2.5 ? 0.9 : 0.0), 0.0)); // low plants face the sky`;
 
 function farMaterial(map) {
   const material = new THREE.MeshStandardMaterial({ map, alphaMap: map, alphaTest: 0.45, roughness: 0.85, envMapIntensity: 0.9 });

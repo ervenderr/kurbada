@@ -17,13 +17,31 @@ const FACES = [ // normal, then the corner signs, counter-clockwise from outside
   [[0, -1, 0], [[-1, 0, -1], [1, 0, -1], [1, 0, 1], [-1, 0, 1]], 1],
 ];
 
+// A list of numbers in typed memory: plain arrays pause for milliseconds when a village outgrows them.
+function numbers(Type) {
+  let data = new Type(4096);
+  const list = {
+    length: 0,
+    push(...values) {
+      if (list.length + values.length > data.length) {
+        const old = data;
+        data = new Type(old.length * 2);
+        data.set(old);
+      }
+      for (const value of values) data[list.length++] = value;
+    },
+    done: () => data.slice(0, list.length),
+  };
+  return list;
+}
+
 export function createMesher() {
-  const position = [];
-  const normal = [];
-  const uv = [];
-  const color = [];
-  const look = []; // layer, roughness, metalness
-  const index = [];
+  const position = numbers(Float32Array);
+  const normal = numbers(Float32Array);
+  const uv = numbers(Float32Array);
+  const color = numbers(Float32Array);
+  const look = numbers(Float32Array); // layer, roughness, metalness
+  const index = numbers(Uint32Array);
   const base = new THREE.Matrix4();
   const local = new THREE.Matrix4();
   const v = new THREE.Vector3();
@@ -130,10 +148,10 @@ export function createMesher() {
     *done() {
       const g = new THREE.BufferGeometry();
       for (const [name, data, size] of [['position', position, 3], ['normal', normal, 3], ['uv', uv, 2], ['color', color, 3], ['look', look, 3]]) {
-        g.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
+        g.setAttribute(name, new THREE.BufferAttribute(data.done(), size));
         yield;
       }
-      g.setIndex(index);
+      g.setIndex(new THREE.BufferAttribute(index.done(), 1));
       yield;
       g.computeBoundingSphere();
       return g;
