@@ -37,6 +37,14 @@ Your own numbers go in your own `config.js`. Logic must run in Node: `ctx.headle
 - The three player bikes are modelled on real ones but carry invented names: Tikling 125, Siklab 150 and Kalakian 400. No maker's name, logo or artwork anywhere a player can see. Signs and shop names are invented.
 - Never loosen a test or a pass mark.
 
+## Graphics guide
+The user asked for these skills to be used: `.claude/skills/{threejs-photogrammetry,threejs-game-rendering,threejs-polyhaven-sky}/SKILL.md` (from github.com/marginsystems/threejs-game-rendering, MIT, commit 06f354b). Read the one that fits before changing how something looks. Where they disagree with this file, this file wins:
+- **Trees, grass, banks (roadside), soil and asphalt (road):** the weakest scores. Start from scanned Poly Haven plants and surfaces (`threejs-photogrammetry/scripts/fetch_scan.py`, `--plan` first, into a git-ignored folder). Choose species that grow in the Philippine uplands; no pines or temperate trees. Then reduce them to the sizes in Rules: real branch and leaf photographs on near models, far pictures rendered from those same models, so near and far match. The 4K default is for sources only.
+- **Leaves:** match the alpha test in the colour and shadow passes, keep cut-out coverage in the mipmaps, and check them against bright sky while moving.
+- **Sky (cockpit):** a photographic sky is optional and must beat the present painted one in before and after pictures, with the sun, haze and shadows lined up. Shipped size at most 3 MB: a graded webp for the background and a small HDR for light, never the 4K HDR file.
+- **Not for this game:** Blender bakes and light probes (10 km of open road, live sun), `threejs-game-rendering`'s fallback of doubling the resolution, and any cloud GPU service: nothing of this project is uploaded anywhere.
+- Every download goes in the module's CREDITS file.
+
 ## Commands
 - `npm test`, `npm run bench -- 'bench&from=6000'`, `node tools/shot.mjs tools/viewpoints.txt shots` then look at the pictures with Read.
 - Scenes for `shot.mjs` can use `await go(metres, offset)`, `await ride(kmh, seconds)`, `g` (ctx), `await press('horn')`. Write your own scene files in `shots/` (git-ignored).
