@@ -41,7 +41,7 @@ try {
     // Ride by itself from here on; ride(0) gives the controls back.
     window.ride = async (kmh, seconds = 0) => {
       const { createAutopilot } = await import('/src/core/autopilot.js');
-      g.autopilot = kmh ? createAutopilot({ route: g.route, cruise: kmh / 3.6 }) : null;
+      g.autopilot = kmh ? createAutopilot({ route: g.route, traffic: g.traffic, cruise: kmh / 3.6 }) : null;
       await wait(seconds * 1000);
     };
     g.game.play();

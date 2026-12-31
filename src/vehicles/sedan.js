@@ -1,4 +1,4 @@
-// The sedan body, also used for the police car. Positions are relative to the body centre, nose towards +Z.
+// The sedan body. Positions are relative to the body centre, nose towards +Z.
 // The lower body is one skin wrapped round the car: `p` runs along the side as z, then on round each corner to the centre line.
 import * as THREE from 'three';
 import { curve, patch, pocketWalls, ribbon, steps } from './geometry.js';
@@ -33,7 +33,7 @@ const plan = curve([[REAR, 0.835], [-1.2, 0.868], [0, HALF], [1.1, 0.868], [FRON
 const nose = curve([[-0.48, 2.1], [-0.38, 2.17], [-0.24, 2.205], [-0.1, 2.2], [0.0, 2.175], [0.1, 2.12], [0.16, 2.06]]);
 const tail = curve([[-0.46, -2.07], [-0.32, -2.15], [-0.15, -2.165], [0.04, -2.14], [0.09, -2.11], [0.32, -2.07], [0.37, -2.08]]);
 
-export function buildSedan(b, spec, { police = false } = {}) {
+export function buildSedan(b, spec) {
   const { wheel } = spec;
   const hubY = -0.355; // where the wheel centres sit once the springs settle
   const R = wheel.radius + 0.042;
@@ -185,8 +185,7 @@ export function buildSedan(b, spec, { police = false } = {}) {
   b.both('glass', patch(body, tu, tv, { lift: -0.001 }), GLASS.red);
   b.both('trim', b.box([0.16, 0.035, 0.012], [0.58, -0.25, -2.125]), STYLE.tail); // reflectors
 
-  addFittings(b, { skin, police });
-  if (police) addPolice(b, { skin, lid });
+  addFittings(b, skin);
 }
 
 // Windows, pillars and roof. `q` runs round the cabin: -1 is the middle of the windscreen, 0 to 1 the side, 2 the middle of the rear window.
@@ -300,8 +299,7 @@ function mirrorShell(b) {
   return g.rotateY(0.12).translate(0.955, 0.43, 0.655);
 }
 
-function addFittings(b, { skin, police }) {
-  const kind = police ? 'police' : 'sedan';
+function addFittings(b, skin) {
   for (const z of [-0.18, -0.88]) {
     const [x, y] = skin(z, 0.24);
     b.both('paint', b.box([0.03, 0.026, 0.19], [x + 0.016, y, z], [0, 0, 0.1], 0.011));
@@ -314,7 +312,7 @@ function addFittings(b, { skin, police }) {
   b.both('trim', b.box([0.155, 0.09, 0.012], [0.955, 0.43, 0.58], [0, 0.1, 0], 0.03), STYLE.chrome);
   b.both('trim', b.box([0.14, 0.035, 0.06], [0.83, 0.365, 0.66], [0, 0, 0.35], 0.015), STYLE.plastic);
   // Plates and a boot handle strip.
-  const plateAt = (y, z, facing) => patch((x, h) => [x, y + h, z], facing > 0 ? [-0.18, 0.18] : [0.18, -0.18], [-0.066, 0.066], { from: [0, y, 0], uv: uvOf(kind, 'plate') });
+  const plateAt = (y, z, facing) => patch((x, h) => [x, y + h, z], facing > 0 ? [-0.18, 0.18] : [0.18, -0.18], [-0.066, 0.066], { from: [0, y, 0], uv: uvOf('sedan', 'plate') });
   b.add('decal', plateAt(-0.13, 2.226, 1));
   b.add('trim', b.box([0.39, 0.15, 0.02], [0, -0.13, 2.212], [0, 0, 0], 0.006), STYLE.plastic);
   b.add('decal', plateAt(0.13, -2.142, -1));
@@ -322,23 +320,4 @@ function addFittings(b, { skin, police }) {
   b.add('trim', b.box([0.52, 0.025, 0.03], [0, 0.222, -2.11], [0, 0, 0], 0.01), STYLE.chrome);
   b.add('trim', b.drum(0.024, 0.1, [-0.55, -0.43, -2.08], 'z', 14), STYLE.dull);
   b.add('trim', b.drum(0.019, 0.104, [-0.55, -0.43, -2.08], 'z', 14), STYLE.gap);
-}
-
-function addPolice(b, { skin, lid }) {
-  const door = { from: [0, 0, 0], lift: b.full ? 0.0035 : 0.015 };
-  b.both('decal', patch(skin, steps(0.78, -0.88, b.n(9)), steps(-0.4, 0.14, b.n(6)), { ...door, uv: uvOf('police', 'side') }));
-  const half = uvOf('police', 'hood');
-  // The hood text faces forwards, so its top points at the windscreen.
-  b.add('decal', patch((x, z) => {
-    const s = clamp(1 - Math.abs(x) / 0.8, 0, 1);
-    return [x, lid(z, s)[1], z];
-  }, steps(-0.42, 0.42, b.n(10)), steps(1.62, 1.42, 2), { from: [0, -1, 1.5], lift: b.full ? 0.004 : 0.015, uv: half }));
-  // Push bar.
-  for (const x of [-0.26, 0.26]) b.add('trim', b.tube([[x, -0.42, 2.18], [x, -0.36, 2.29], [x, 0.0, 2.27]], 0.022), STYLE.plastic);
-  for (const y of [-0.34, -0.03]) b.add('trim', b.tube([[-0.42, y, 2.28], [0.42, y, 2.28]], 0.02), STYLE.plastic);
-  // Light bar base; the lenses are separate meshes, because they flash.
-  b.add('trim', b.box([1.06, 0.035, 0.2], [0, 0.835, -0.36], [0, 0, 0], 0.012), STYLE.plastic);
-  for (const x of [-0.42, 0.42]) b.add('trim', b.box([0.05, 0.05, 0.12], [x, 0.8, -0.36], [0, 0, 0], 0.01), STYLE.plastic);
-  b.add('trim', b.box([0.14, 0.08, 0.18], [0, 0.885, -0.36], [0, 0, 0], 0.02), STYLE.reflector);
-  if (!b.full) for (const [x, color] of [[0.29, 0xb00a12], [-0.29, 0x0a28b0]]) b.add('trim', b.box([0.42, 0.085, 0.17], [x, 0.888, -0.36]), { color, rough: 0.15, glow: 0.05 });
 }

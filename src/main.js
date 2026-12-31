@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BENCH, STEP } from './config.js';
+import { BENCH, ROUTE, STEP } from './config.js';
 import { createLoop } from './core/loop.js';
 import { createEvents } from './core/events.js';
 import { createInput } from './core/input.js';
@@ -23,7 +23,7 @@ async function start() {
   const ctx = {
     scene, camera, renderer, route, input, events, loading,
     streamer: createStreamer({ scene, route }),
-    settings: { bike: query.get('bike') ?? 'underbone', horizonLock: 0.35, volume: 0.8 },
+    settings: { bike: query.get('bike') ?? 'underbone', horizonLock: 0.35, volume: 0.8, mirrors: true, mouseLook: true },
     bike: null, traffic: null, game: null,
   };
   let state = 'menu'; // menu, riding, finished
@@ -36,10 +36,11 @@ async function start() {
     get state() { return state; },
     play() {
       set('riding');
-      if (!benchmarking) renderer.domElement.requestPointerLock()?.catch?.((err) => console.warn('Mouse look is off, pointer lock failed:', err.message));
+      if (!benchmarking && ctx.settings.mouseLook) renderer.domElement.requestPointerLock()?.catch?.((err) => console.warn('Mouse look is off, pointer lock failed:', err.message));
     },
     pause: () => set('menu'),
     restart(s = START.s) {
+      ctx.traffic.clear?.(s, 60);
       ctx.bike.reset(s);
       ctx.streamer.fill(s);
       ctx.game.play();
@@ -67,7 +68,7 @@ async function start() {
     maxSteps: STEP.maxPerFrame,
     fixedUpdate(dt) {
       for (const m of modules) m.fixedUpdate?.(dt);
-      if (state === 'riding' && ctx.bike.s > route.length - 40) {
+      if (state === 'riding' && ctx.bike.s > route.length - ROUTE.finishGap) {
         set('finished');
         events.emit('finish', {});
       }

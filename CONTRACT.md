@@ -13,16 +13,20 @@ Your own numbers go in your own `config.js`. Logic must run in Node: `ctx.headle
 ## ctx
 - `scene`, `camera`, `renderer`, `loading` (THREE.LoadingManager), `events`.
 - `input`: `throttle` 0..1, `brake` 0..1, `steer` -1..1, `lookX/lookY` (mouse pixels), `padLookX/padLookY`, `take('reset'|'horn'|'camera'|'horizon')`.
-- `settings`: `{ bike, horizonLock: 0..1, volume: 0..1 }`, changed live by the menu.
+- `settings`: `{ bike, horizonLock: 0..1, volume: 0..1, mirrors, mouseLook }`, changed live by the menu.
 - `game`: `state` (`menu`, `riding`, `finished`), `play()`, `pause()`, `restart(s?)`.
 - `route`: `length`, `laneWidth`, `halfWidth` (3.5), `shoulder` (1.5), `at(s, out?)` -> `{ x, y, z, yaw, curvature, grade }`, `place(s, offset, out?)`, `project(x, z, hintS?, reach?)` -> `{ s, offset }` or null, `groundHeight(x, z)` (what you see and stand on), `surveyHeight(x, z)`. It is slow-ish without a hint: never call hint-less `project` or `groundHeight` many times per frame.
 - `streamer.add({ name, *build(chunk) })`: chunk is `{ index, from, to }`; the generator returns `{ object, setNear?(on), dispose?() }`. **`yield` at least every 1 ms of work.** Dispose what you made, never shared geometry or materials. Everything must be the same each time a chunk is rebuilt (seed by chunk index).
 - `bike`: `kind`, `spec`, `s`, `offset`, `position`, `yaw`, `lean`, `pitch`, `speed` (m/s), `steerAngle`, `throttle`, `brake`, `rpm`, `gear`, `state` (`riding`, `fallen`), `choose(kind)`, `reset(s?, offset?)`, and `view` = `{ position, yaw, lean, pitch }`, smoothed for drawing. **Anything drawn uses `view`.** `input.steer * spec.maxLean` is roughly the lean it settles at.
+- `route.place(s, offset).y` is the drawn, crowned and banked surface out to 8 m; `route.at(s).y` is the centre line. `route.bump?.(s, offset)` is surface roughness in metres, not included in any height. A ditch runs at |offset| 5.15 to 6.05 on the uphill side.
+- `roadside.barriers`: `[{ from, to, side, offset }]`, `offset` being the signed position of the rail's face.
+- `bike.footDown`, `bike.surface` (`asphalt`, `shoulder`, `ground`), `bike.slip` 0..1. Lean reaches about 1.3 while fallen.
+- `traffic.clear(s, radius)` empties a stretch.
 - `traffic.list`: `[{ id, kind, s, offset, dir (1 with you, -1 oncoming), speed, position, yaw, half: { x, z } }]`.
 - Bike kinds are `scooter`, `underbone`, `big` (400cc+). Specs in `src/bike/config.js`: `name, cc, mass, topSpeed, to60, brake, maxLean, seat` stay available to everyone.
 
 ## Events
-`ready {}`, `state { state }`, `bike { kind }`, `fall { reason, speed }`, `finish {}`, `horn { position }` (from the player or traffic), `pass { id, gap }` (you passed a vehicle closely).
+`ready {}`, `state { state }`, `bike { kind }`, `fall { reason, speed }` (`grip`, `barrier`, `vehicle`, `offroad`), `finish {}`, `horn { position }` (from the player or traffic), `pass { id, gap }` (you passed a vehicle closely).
 
 ## Rules
 - Units of work, comments and naming like the existing code: small functions, a comment only for a why.

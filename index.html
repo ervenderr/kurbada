@@ -3,16 +3,122 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Marilaque ride</title>
-    <link rel="icon" href="data:," />
+    <title>Kurbada: 10 km of the Marilaque road</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23ffc62b' d='M0 0h16v16H0z'/%3E%3Cpath d='M5 2h4l4 6-4 6H5l4-6z'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/src/hud/hud.css" />
   </head>
   <body>
     <div id="app"></div>
-    <div id="speed" class="hud"></div>
-    <div id="perf" class="hud"></div>
-    <div id="credit" class="hud">© OpenStreetMap contributors</div>
-    <main id="menu"><button id="play">Loading</button></main>
+
+    <svg hidden>
+      <symbol id="i-bend" viewBox="0 0 40 40"><path class="line" d="M27 36V25q0-7-6-10l-9-4" /><path class="tip" d="M4 8.5 16.5 4 13 17z" /></symbol>
+      <symbol id="i-sharp" viewBox="0 0 40 40"><path class="line" d="M28 36V17H14" /><path class="tip" d="M4 17 16 8v18z" /></symbol>
+      <symbol id="i-hairpin" viewBox="0 0 40 40"><path class="line" d="M29 36V15a8.5 8.5 0 0 0-17 0v9" /><path class="tip" d="M12 36 3 23h18z" /></symbol>
+      <symbol id="i-series" viewBox="0 0 40 40"><path class="line" d="M25 37c0-6-12-6-12-12s14-6 14-12" /><path class="tip" d="M27 2l8 12H19z" /></symbol>
+      <symbol id="i-finish" viewBox="0 0 40 40"><path class="line" d="M10 37V5" /><path class="tip" d="M12 5h22l-6 8 6 8H12z" /></symbol>
+    </svg>
+
+    <section id="gps" aria-label="GPS" hidden>
+      <div class="screen">
+        <header>
+          <svg id="turn" aria-hidden="true"><use href="#i-bend" /></svg>
+          <div><b id="turn-distance"></b><span id="turn-name"></span></div>
+        </header>
+        <p id="turn-then"></p>
+        <div class="map">
+          <canvas id="map"></canvas>
+          <div id="pace"><b id="speed">0</b><small>km/h</small></div>
+          <div id="limit" role="img" aria-label="Speed limit 50">50</div>
+        </div>
+        <div class="climb">
+          <svg id="climb" preserveAspectRatio="none" aria-hidden="true"><path class="all" /><path class="done" /></svg>
+          <i id="climb-at"></i><span id="climb-height"></span>
+        </div>
+        <footer><b id="eta"></b><span id="eta-left"></span><span id="eta-distance"></span></footer>
+      </div>
+    </section>
+    <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" tabindex="-1">© OpenStreetMap contributors</a>
+    <div id="perf"></div>
+
+    <main id="menu">
+      <div class="title">
+        <h1><svg viewBox="0 0 46 32" aria-hidden="true"><path class="plate" d="M0 0h46v32H0z" /><path d="M7 5h8l8 11-8 11H7l8-11zM23 5h8l8 11-8 11h-8l8-11z" /></svg><span id="wordmark"></span></h1>
+        <p>10 km of the real Marilaque mountain road, at real distance and in real time.</p>
+      </div>
+
+      <form id="start" class="sign screen-start">
+        <fieldset id="bikes"><legend>Choose a bike <small>For 0 to 60 and weight, a shorter bar is better</small></legend></fieldset>
+        <div class="depart">
+          <label for="from">Start from <output id="from-km"></output></label>
+          <div class="profile">
+            <svg id="profile" preserveAspectRatio="none" aria-hidden="true"><path class="all" /><path class="ahead" /></svg>
+            <ol id="posts" aria-hidden="true"></ol>
+            <input id="from" type="range" min="0" step="1" value="0" />
+          </div>
+        </div>
+        <div class="go">
+          <p id="from-facts"></p>
+          <button id="play" class="primary" type="submit" disabled>Loading</button>
+          <button class="options" type="button">Settings and controls</button>
+        </div>
+      </form>
+
+      <section class="sign screen-pause" aria-labelledby="pause-title">
+        <h2 id="pause-title">Paused</h2>
+        <p id="pause-facts"></p>
+        <div class="buttons">
+          <button id="resume" class="primary" type="button">Resume</button>
+          <button class="again" type="button">Restart</button>
+          <button class="options" type="button">Settings and controls</button>
+          <button class="back" type="button">Change bike or start</button>
+        </div>
+      </section>
+
+      <section class="sign screen-finish" aria-labelledby="finish-title">
+        <h2 id="finish-title">You made it</h2>
+        <p id="finish-facts"></p>
+        <dl id="stats"></dl>
+        <div class="buttons">
+          <button class="again primary" type="button">Ride again</button>
+          <button class="back" type="button">Change bike or start</button>
+        </div>
+      </section>
+
+      <footer class="credits">
+        <p>Map: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>. Contains modified Copernicus data. Heights: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Textures and plants: <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a>, CC0. The road is real; the roadside, bikes and signs are invented.</p>
+      </footer>
+    </main>
+
+    <dialog id="options" class="sign" aria-labelledby="options-title">
+      <h2 id="options-title">Settings and controls</h2>
+      <div class="columns">
+        <div class="settings">
+          <label for="volume">Volume <output></output></label>
+          <input id="volume" type="range" min="0" max="100" step="5" />
+          <label for="level">Head stays level <output></output></label>
+          <input id="level" type="range" min="0" max="100" step="5" aria-describedby="level-help" />
+          <p id="level-help">At 0% your view leans with the bike. Raise it if leaning makes you queasy.</p>
+          <label class="check"><input id="mirrors" type="checkbox" /> Working mirrors</label>
+          <label class="check"><input id="mouse" type="checkbox" /> Look around with the mouse</label>
+        </div>
+        <table>
+          <thead><tr><th scope="col">Control</th><th scope="col">Keyboard</th><th scope="col">Gamepad</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Throttle</th><td><kbd>W</kbd> <kbd>↑</kbd></td><td>Right trigger</td></tr>
+            <tr><th scope="row">Brake</th><td><kbd>S</kbd> <kbd>↓</kbd> <kbd>Space</kbd></td><td>Left trigger</td></tr>
+            <tr><th scope="row">Lean</th><td><kbd>A</kbd> <kbd>D</kbd> <kbd>←</kbd> <kbd>→</kbd></td><td>Left stick</td></tr>
+            <tr><th scope="row">Look</th><td>Mouse</td><td>Right stick</td></tr>
+            <tr><th scope="row">Horn</th><td><kbd>H</kbd></td><td>B</td></tr>
+            <tr><th scope="row">Back on the road</th><td><kbd>R</kbd></td><td>X</td></tr>
+            <tr><th scope="row">Camera</th><td><kbd>C</kbd></td><td>Y</td></tr>
+            <tr><th scope="row">Head level on/off</th><td><kbd>L</kbd></td><td>Menu only</td></tr>
+            <tr><th scope="row">Pause</th><td><kbd>Esc</kbd> <kbd>P</kbd></td><td>Start</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <button id="options-close" class="primary" type="button">Done</button>
+    </dialog>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

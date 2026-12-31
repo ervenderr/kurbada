@@ -1,5 +1,5 @@
-// The few materials every vehicle shares. Colour, roughness, metal and glow are stored per vertex,
-// so rubber, chrome, seats and lamps are all one draw call.
+// What vehicles are made of. Colour, roughness, metal and glow are stored per vertex, so paint, rubber, chrome, seats,
+// lamps and painted signs are all one draw call. Paint and clothes colours, wheel spin and lamps come from each instance.
 import * as THREE from 'three';
 import { drawDecals } from './decals.js';
 
@@ -19,8 +19,8 @@ export const STYLE = {
   iron: surface(0x4a4a4b, 0.6, 0.7),
   headlamp: surface(0xfff3dc, 0.2, 0, 1.6),
   reflector: surface(0xc9ced2, 0.12, 1, 0.12),
-  tail: surface(0xb40a10, 0.2, 0, 0.55),
-  amber: surface(0xd86a08, 0.25, 0, 0.3),
+  tail: { ...surface(0xa00408, 0.2, 0, 0.55), lamp: 1 },
+  amber: { ...surface(0xd86a08, 0.25, 0, 0.3), lamp: 2 },
 };
 export const GLASS = {
   window: { color: 0x0a0f12, alpha: 0.76 },
@@ -30,42 +30,57 @@ export const GLASS = {
   red: { color: 0x7d060b, alpha: 0.55 },
 };
 
-const trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
-trim.onBeforeCompile = (shader) => {
-  const swap = (source, chunk, code) => {
+
+// Vertex data: surface = roughness, metal, glow; info = tint, lamp, and the axle's y and z for parts that spin.
+// Instance data: aPaint, aCloth, and aState = wheel angle, brake lights 0..1, blinkers 0..1.
+const VERTEX = [
+  ['common', `attribute vec3 surface; attribute vec4 info; attribute vec3 aPaint; attribute vec3 aCloth; attribute vec3 aState;
+varying vec3 vSurface; varying float vPaint;
+vec2 roll(vec2 p) { float c = cos(aState.x); float s = sin(aState.x); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }`],
+  ['beginnormal_vertex', 'if (info.z > 0.0) objectNormal.yz = roll(objectNormal.yz);'],
+  ['begin_vertex', `if (info.z > 0.0) transformed.yz = info.zw + roll(transformed.yz - info.zw);
+vSurface = surface;
+vPaint = 1.0 - step(0.5, abs(info.x - 1.0));
+if (info.y > 1.5) vSurface.z *= aState.z; else if (info.y > 0.5) vSurface.z *= 0.5 + 3.5 * aState.y;`],
+  ['color_vertex', 'if (info.x > 1.5) vColor.rgb *= aCloth; else if (info.x > 0.5) vColor.rgb *= aPaint;'],
+];
+const FRAGMENT = [
+  ['common', 'varying vec3 vSurface; varying float vPaint;'],
+  ['roughnessmap_fragment', 'roughnessFactor = vSurface.x;'],
+  ['metalnessmap_fragment', 'metalnessFactor = vSurface.y;'],
+  ['emissivemap_fragment', 'totalEmissiveRadiance += vColor.rgb * vSurface.z;'],
+];
+
+function patchShader(source, edits) {
+  return edits.reduce((code, [chunk, extra]) => {
     const include = `#include <${chunk}>`;
-    if (!source.includes(include)) throw new Error(`Shader chunk not found: ${chunk}`);
-    return source.replace(include, `${include}\n${code}`);
+    if (!code.includes(include)) throw new Error(`Shader chunk not found: ${chunk}`);
+    return code.replace(include, `${include}\n${extra}`);
+  }, source);
+}
+
+// Without a browser there is no canvas, so tests get plain signs.
+const signs = new Map();
+function signTexture(kind) {
+  if (typeof document === 'undefined') return null;
+  if (!signs.has(kind)) {
+    const map = new THREE.CanvasTexture(drawDecals(kind));
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    signs.set(kind, map);
+  }
+  return signs.get(kind);
+}
+
+// `gloss` adds a clear coat over the paint, for vehicles close by.
+export function bodyMaterial(kind, gloss) {
+  const base = { vertexColors: true, roughness: 1, metalness: 1, map: signTexture(kind) };
+  const material = gloss ? new THREE.MeshPhysicalMaterial({ ...base, clearcoat: 1, clearcoatRoughness: 0.04 }) : new THREE.MeshStandardMaterial(base);
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = patchShader(shader.vertexShader, VERTEX);
+    shader.fragmentShader = patchShader(shader.fragmentShader, gloss ? [...FRAGMENT, ['lights_physical_fragment', 'material.clearcoat *= vPaint;']] : FRAGMENT);
   };
-  shader.vertexShader = swap(swap(shader.vertexShader, 'common', 'attribute vec3 surface; varying vec3 vSurface;'), 'begin_vertex', 'vSurface = surface;');
-  let f = swap(shader.fragmentShader, 'common', 'varying vec3 vSurface;');
-  f = swap(f, 'roughnessmap_fragment', 'roughnessFactor = vSurface.x;');
-  f = swap(f, 'metalnessmap_fragment', 'metalnessFactor = vSurface.y;');
-  shader.fragmentShader = swap(f, 'emissivemap_fragment', 'totalEmissiveRadiance += vColor.rgb * vSurface.z;');
-};
-const glass = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 0.03, metalness: 0, envMapIntensity: 1.8 });
-
-export const paintMaterial = (color) => new THREE.MeshPhysicalMaterial({ color, metalness: 0.2, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.03 });
-
-// Without a browser there is no canvas, so tests get plain decals.
-function decalMaterial(kind) {
-  const material = new THREE.MeshStandardMaterial({ roughness: 0.38, metalness: 0.05, alphaTest: 0.5 });
-  if (typeof document === 'undefined') return material;
-  const map = new THREE.CanvasTexture(drawDecals(kind));
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 8;
-  material.map = map;
+  material.customProgramCacheKey = () => `vehicle-${gloss}`;
   return material;
 }
-
-const decals = new Map();
-export function layerMaterials(kind) {
-  if (!decals.has(kind)) decals.set(kind, decalMaterial(kind));
-  return { trim, glass, decal: decals.get(kind) };
-}
-
-const lens = (color, glow, emissiveIntensity) => new THREE.MeshStandardMaterial({ color, roughness: 0.15, emissive: glow, emissiveIntensity });
-export const SIREN = {
-  red: { on: lens(0xff1420, 0xff2a20, 9), off: lens(0x6a0910, 0x6a0910, 0.1) },
-  blue: { on: lens(0x1440ff, 0x2a5cff, 9), off: lens(0x0a1c70, 0x0a1c70, 0.1) },
-};
+export const glassMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 0.03, metalness: 0, envMapIntensity: 1.8 });

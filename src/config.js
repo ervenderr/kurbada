@@ -10,6 +10,7 @@ export const ROUTE = {
   laneWidth: 3.5, // the map gives 7 m for two lanes
   shoulder: 1.5,
   maxGrade: 0.12,
+  finishGap: 40, // the ride ends this far before the mapped line does
   origin: { lat: 14.6092, lon: 121.3147 }, // world 0, 0
   speedLimit: 50 / 3.6, // signs on this road say 50 km/h; the map has no limit for it
 };

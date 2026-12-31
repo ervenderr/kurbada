@@ -2,12 +2,13 @@
 const PLATE = [0, 0, 256, 96];
 export const RECTS = {
   sedan: { size: [256, 128], plate: PLATE },
-  police: { size: [1024, 512], plate: PLATE, side: [0, 128, 1024, 256], hood: [288, 0, 512, 112] },
   jeepney: {
     size: [2048, 1024], plate: PLATE, side: [0, 128, 2048, 384], route: [288, 0, 880, 112], rear: [1184, 0, 640, 112],
     door: [0, 528, 512, 384], visor: [928, 528, 1120, 128], panel: [928, 672, 512, 256],
   },
   tricycle: { size: [1024, 512], plate: PLATE, side: [0, 112, 384, 384], front: [656, 112, 368, 384], roof: [288, 0, 736, 96] },
+  truck: { size: [1024, 256], plate: PLATE, door: [288, 0, 480, 128], tail: [0, 128, 768, 120] },
+  bus: { size: [2048, 512], plate: PLATE, route: [288, 0, 768, 120], side: [0, 128, 1400, 240], stripe: [1424, 128, 560, 240] },
 };
 
 // [left, bottom, right, top] texture coordinates of a named area.
@@ -103,26 +104,6 @@ function plate(g, number) {
 
 const DRAW = {
   sedan: (g) => plate(g, 'NKM 4172'),
-  police(g, r) {
-    plate(g, 'MKP 206');
-    const [x, y, w, h] = r.side;
-    g.fillStyle = '#12306e';
-    g.beginPath();
-    g.moveTo(x, y + h * 0.66);
-    g.lineTo(x + w, y + h * 0.5);
-    g.lineTo(x + w, y + h * 0.78);
-    g.lineTo(x, y + h * 0.94);
-    g.fill();
-    g.fillStyle = '#b3151c';
-    g.beginPath();
-    g.moveTo(x, y + h * 0.96);
-    g.lineTo(x + w, y + h * 0.8);
-    g.lineTo(x + w, y + h * 0.85);
-    g.lineTo(x, y + h);
-    g.fill();
-    text(g, 'POLICE', x + w * 0.5, y + h * 0.3, 128, '#12306e');
-    text(g, 'POLICE', r.hood[0] + r.hood[2] / 2, r.hood[1] + r.hood[3] / 2 + 4, 104, '#12306e');
-  },
   jeepney(g, r) {
     plate(g, 'TVN 815');
     const { side, route, rear, door, visor, panel } = r;
@@ -137,9 +118,9 @@ const DRAW = {
     box(g, route, '#f7f4e6');
     box(g, [route[0], route[1], route[2], 8], '#c8181e');
     box(g, [route[0], route[1] + route[3] - 8, route[2], 8], '#c8181e');
-    text(g, 'AYALA - LIBERTAD', route[0] + route[2] / 2, route[1] + route[3] / 2 + 4, 82, '#123a9a', { max: route[2] - 40 });
+    text(g, 'COGEO - TANAY', route[0] + route[2] / 2, route[1] + route[3] / 2 + 4, 82, '#123a9a', { max: route[2] - 40 });
     box(g, rear, '#f2c21c');
-    text(g, 'VIA PASAY ROAD', rear[0] + rear[2] / 2, rear[1] + rear[3] / 2 + 4, 66, '#a01318', { max: rear[2] - 40 });
+    text(g, 'VIA SAMPALOC', rear[0] + rear[2] / 2, rear[1] + rear[3] / 2 + 4, 66, '#a01318', { max: rear[2] - 40 });
     // Cab door.
     gradient(g, door, ['#1857b8', '#0d2f7a']);
     rays(g, door, door[0] + door[2] / 2, door[1] + door[3] / 2, 24, 'rgba(255,212,55,0.35)');
@@ -147,7 +128,7 @@ const DRAW = {
     star(g, door[0] + door[2] / 2, door[1] + door[3] / 2, 78, '#c8181e');
     // Visor over the windscreen and small body panels.
     gradient(g, visor, ['#c8181e', '#8f0f14']);
-    text(g, 'LAKBAY MAKATI', visor[0] + visor[2] / 2, visor[1] + visor[3] / 2 + 4, 88, '#ffe28a', { stroke: '#3d0508', width: 12, font: 'Georgia, serif', max: visor[2] - 60 });
+    text(g, 'LAKBAY RIZAL', visor[0] + visor[2] / 2, visor[1] + visor[3] / 2 + 4, 88, '#ffe28a', { stroke: '#3d0508', width: 12, font: 'Georgia, serif', max: visor[2] - 60 });
     gradient(g, panel, ['#d8371f', '#f3b01b'], false);
     swoosh(g, panel, ['#0d2f7a', '#f6f2e4', '#1857b8']);
     star(g, panel[0] + panel[2] * 0.78, panel[1] + panel[3] * 0.72, 40, '#fdf3cf');
@@ -165,6 +146,24 @@ const DRAW = {
     box(g, roof, '#f2c21c');
     text(g, 'TRICYCLE 047', roof[0] + roof[2] / 2, roof[1] + roof[3] / 2 + 4, 70, '#0a4c35', { max: roof[2] - 40 });
   },
+  truck(g, { door, tail }) {
+    plate(g, 'RKL 6038');
+    box(g, door, '#f1efe6');
+    text(g, 'M. SALONGA', door[0] + door[2] / 2, door[1] + 46, 52, '#1c4d2b', { max: door[2] - 30 });
+    text(g, 'GULAY AT PRUTAS', door[0] + door[2] / 2, door[1] + 94, 32, '#1c4d2b', { max: door[2] - 30 });
+    box(g, tail, '#f2c21c');
+    text(g, 'INGAT SA BIYAHE', tail[0] + tail[2] / 2, tail[1] + tail[3] / 2 + 4, 78, '#8f1216', { max: tail[2] - 40 });
+  },
+  bus(g, { route, side, stripe }) {
+    plate(g, 'UVB 731');
+    box(g, route, '#0a0c0e');
+    text(g, 'TANAY - CUBAO', route[0] + route[2] / 2, route[1] + route[3] / 2 + 4, 84, '#ffb422', { max: route[2] - 60 });
+    gradient(g, side, ['#f4f3ee', '#e6e7e4']);
+    swoosh(g, side, ['#0b3f7a', '#2f8fd0', '#f2b21a']);
+    text(g, 'AMIHAN TRANSIT', side[0] + side[2] * 0.42, side[1] + side[3] * 0.36, 130, '#0b3f7a', { max: side[2] * 0.74, font: 'Georgia, serif' });
+    box(g, stripe, '#f4f3ee');
+    text(g, '4107', stripe[0] + stripe[2] / 2, stripe[1] + stripe[3] / 2, 150, '#0b3f7a');
+  },
 };
 
 export function drawDecals(kind) {
@@ -173,5 +172,6 @@ export function drawDecals(kind) {
   const g = canvas.getContext('2d');
   if (!g) throw new Error(`No 2D canvas for the ${kind} decals`);
   DRAW[kind](g, RECTS[kind]);
+  box(g, [canvas.width - 8, canvas.height - 8, 8, 8], '#fff'); // parts without a sign point here
   return canvas;
 }

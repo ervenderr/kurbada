@@ -25,7 +25,7 @@ export function summarize(frames, work) {
 
 export function createBenchmark(ctx, renderer, query) {
   const full = query.get('bench') === 'full';
-  const drive = createAutopilot({ route: ctx.route, cruise: Number(query.get('speed') ?? 50) / 3.6 });
+  const drive = createAutopilot({ route: ctx.route, traffic: ctx.traffic, cruise: Number(query.get('speed') ?? 50) / 3.6 });
   const from = Number(query.get('from') ?? (full ? 15 : 3000));
   const frames = [];
   const work = [];
@@ -54,7 +54,7 @@ export function createBenchmark(ctx, renderer, query) {
       if (ctx.bike.s > (memory.length + 1) * 1000 + from) {
         memory.push({ km: Math.round(ctx.bike.s / 100) / 10, heapMb: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e6), geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures });
       }
-      const over = full ? ctx.bike.s > ctx.route.length - 60 : elapsed > BENCH.warmup + BENCH.seconds;
+      const over = full ? ctx.bike.s > ctx.route.length - 100 : elapsed > BENCH.warmup + BENCH.seconds;
       if (!over) return null;
       result = { ...summarize(frames, work), seconds: round(elapsed), endedAt: Math.round(ctx.bike.s), falls, maxDrawCalls: calls, maxTriangles: triangles, slow: slow.slice(0, 20), memory, size: `${BENCH.width}x${BENCH.height}` };
       return result;
