@@ -17,25 +17,30 @@ const { clamp } = THREE.MathUtils;
 
 export function create(ctx) {
   const { camera, settings, input } = ctx;
-  settings.mirrors ??= true;
   settings.horizonLock ??= 0.35;
   const helmet = createHelmet({ route: ctx.route, settings, baseFov: RENDER.fov });
   const view = ctx.headless ? null : createView(ctx);
   let mode = 'rider';
+
+  function place(dt) {
+    const { position, quaternion, fov } = helmet.update(dt, ctx.bike, input, mode);
+    camera.position.copy(position);
+    camera.quaternion.copy(quaternion);
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    view?.update(dt, mode, helmet.rising);
+  }
+  // There are no updates behind the menu, where bikes are chosen.
+  ctx.events.on('bike', () => place(0));
 
   return {
     fixedUpdate: (dt) => helmet.fixedUpdate(dt, ctx.bike),
     update(dt) {
       if (input.take('camera')) mode = mode === 'rider' ? 'chase' : 'rider';
       if (input.take('horizon')) settings.horizonLock = LOCKS.find((v) => v > settings.horizonLock + 0.01) ?? LOCKS[0];
-      const { position, quaternion, fov } = helmet.update(dt, ctx.bike, input, mode);
-      camera.position.copy(position);
-      camera.quaternion.copy(quaternion);
-      if (Math.abs(camera.fov - fov) > 0.01) {
-        camera.fov = fov;
-        camera.updateProjectionMatrix();
-      }
-      view?.update(dt, mode);
+      place(dt);
     },
     get mode() { return mode; },
   };
@@ -101,7 +106,7 @@ function createView(ctx) {
       side.hand.morphTargetInfluences[0] = pull;
       if (side.twist) {
         side.twist.rotation.x = -hand.throttle * TWIST;
-        side.hand.rotation.x = -hand.throttle * TWIST * 0.42 + 0.06;
+        side.hand.rotation.x = -hand.throttle * TWIST * 0.18 + 0.03;
       }
     });
     model.group.updateMatrixWorld(true);
@@ -143,15 +148,15 @@ function createView(ctx) {
   ctx.events.on('bike', ({ kind }) => choose(kind));
   renderer.prepasses.push((dt) => {
     shade(model.group);
-    mirrors.render(dt, model, settings.mirrors && mode === 'rider' && ctx.bike.state !== 'fallen');
+    mirrors.render(dt, model, settings.mirrors !== false && mode === 'rider' && ctx.bike.state !== 'fallen');
   });
   return {
-    update(dt, next) {
+    update(dt, next, rising) {
       const { bike } = ctx;
       mode = next;
       // From the helmet the rider has no head, and after a fall no body in the way either.
       const inside = mode === 'rider';
-      const down = bike.state === 'fallen';
+      const down = bike.state === 'fallen' || rising;
       model.head.layers.set(inside ? SHADOW_ONLY : 0);
       for (const part of [model.rider, ...model.sides.flatMap((s) => [s.hand, s.arm])]) part.layers.set(inside && down ? SHADOW_ONLY : 0);
       moveBike(dt, bike);

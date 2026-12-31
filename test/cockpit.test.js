@@ -22,10 +22,12 @@ function setup(kind = 'underbone') {
   ctx.input.take = (action) => taken.delete(action);
   const bike = createBike(ctx);
   const cockpit = createCockpit(ctx);
-  const frame = () => {
+  // `pose` overrides what the riding model shows, to test the camera alone.
+  const frame = (pose = {}) => {
     bike.fixedUpdate(dt);
     cockpit.fixedUpdate(dt);
     bike.update(dt, 1);
+    Object.assign(ctx.bike.view, pose);
     cockpit.update(dt);
   };
   cockpit.update(0);
@@ -48,36 +50,102 @@ for (const kind of Object.keys(BIKES)) {
   });
 }
 
-test('riding never jerks the view', () => {
-  const { ctx, bike, camera, frame } = setup('big');
-  bike.reset(2600);
-  const drive = createAutopilot({ route, cruise: 80 / 3.6 });
-  frame();
-  let lastTurn = null;
+// Largest change between frames: `worst` of the angle, `jerk` of the turn speed, `step` in metres relative to the ground covered.
+function steadiness(camera) {
   const q = camera.quaternion.clone();
-  let [worst, jerk] = [0, 0];
-  for (let i = 0; i < 60 * 60; i++) {
-    drive(bike, ctx.input);
-    frame();
+  const at = camera.position.clone();
+  let last = null;
+  const seen = { worst: 0, jerk: 0, step: 0 };
+  seen.look = () => {
     const turn = q.angleTo(camera.quaternion);
+    seen.worst = Math.max(seen.worst, turn);
+    seen.step = Math.max(seen.step, at.distanceTo(camera.position));
+    if (last !== null) seen.jerk = Math.max(seen.jerk, Math.abs(turn - last));
+    last = turn;
     q.copy(camera.quaternion);
-    worst = Math.max(worst, turn);
-    if (lastTurn !== null) jerk = Math.max(jerk, Math.abs(turn - lastTurn));
-    lastTurn = turn;
-  }
-  assert.ok(worst < 0.03, `turned ${worst.toFixed(4)} rad in one frame`);
-  assert.ok(jerk < 0.004, `turn speed jumped by ${jerk.toFixed(4)} rad between frames`);
+    at.copy(camera.position);
+  };
+  return seen;
+}
+
+for (const kind of Object.keys(BIKES)) {
+  test(`${kind}: riding the bends and braking to a stop never jerks the view`, (t) => {
+    const { ctx, bike, camera, frame } = setup(kind);
+    bike.reset(2600);
+    const drive = createAutopilot({ route, cruise: 80 / 3.6 });
+    frame();
+    const seen = steadiness(camera);
+    for (let i = 0; i < 60 * 60; i++) {
+      drive(bike, ctx.input);
+      frame();
+      seen.look();
+    }
+    Object.assign(ctx.input, { throttle: 0, brake: 1, steer: 0 });
+    for (let i = 0; i < 60 * 5; i++) {
+      frame();
+      seen.look();
+    }
+    assert.equal(bike.speed, 0);
+    t.diagnostic(`angle ${seen.worst.toFixed(4)}, jerk ${seen.jerk.toFixed(4)} rad per frame`);
+    assert.ok(seen.worst < 0.03, `turned ${seen.worst.toFixed(4)} rad in one frame`);
+    assert.ok(seen.jerk < 0.004, `turn speed jumped by ${seen.jerk.toFixed(4)} rad between frames`);
+  });
+
+  test(`${kind}: a real fall, standing up and the reset key never jerk the view`, (t) => {
+    for (const steer of [-1, 1]) for (const lock of [0, 1]) {
+      const { ctx, bike, camera, frame, press } = setup(kind);
+      ctx.settings.horizonLock = lock;
+      bike.reset(2600);
+      Object.assign(ctx.input, { throttle: 1 });
+      for (let i = 0; i < 60 * 6; i++) frame();
+      const seen = steadiness(camera);
+      let falls = 0;
+      let stood = 0;
+      ctx.events.on('fall', () => falls++);
+      Object.assign(ctx.input, { steer, brake: 1, throttle: 0 });
+      for (let i = 0; i < 60 * 8 && stood < 60 * 2; i++) {
+        frame();
+        seen.look();
+        if (falls && bike.state === 'riding') {
+          stood++;
+          Object.assign(ctx.input, { steer: 0, brake: 0 });
+        }
+      }
+      assert.ok(falls === 1 && stood === 60 * 2, `${falls} falls, up for ${stood} frames`);
+      assert.ok(Math.abs(tilt(camera)) < 0.06 && Math.abs(camera.position.y - bike.view.position.y - bike.spec.seat) < 0.05, 'not upright again');
+      ctx.input.throttle = 1;
+      for (let i = 0; i < 150; i++) {
+        if (i === 90) press('reset');
+        frame();
+        seen.look();
+      }
+      t.diagnostic(`steer ${steer}, lock ${lock}: angle ${seen.worst.toFixed(4)}, jerk ${seen.jerk.toFixed(4)} rad, ${seen.step.toFixed(2)} m per frame`);
+      assert.ok(seen.worst < 0.08, `turned ${seen.worst.toFixed(4)} rad in one frame`);
+      assert.ok(seen.jerk < 0.02, `turn speed jumped by ${seen.jerk.toFixed(4)} rad between frames`);
+    }
+  });
+}
+
+test('a restart elsewhere cuts to the new place at once', () => {
+  const { bike, camera, frame } = setup();
+  frame();
+  bike.reset(5000);
+  frame();
+  assert.ok(Math.abs(camera.position.y - bike.view.position.y - bike.spec.seat) < 0.05);
+  assert.ok(between(yawOf(camera), bike.view.yaw) < 0.02);
+});
+
+test('choosing a bike moves the eyes without an update, as behind the menu', () => {
+  const { bike, camera } = setup('scooter');
+  bike.choose('big');
+  assert.ok(Math.abs(camera.position.y - bike.view.position.y - BIKES.big.seat) < 0.03);
 });
 
 test('the horizon lock decides how much of the lean the rider sees', () => {
-  for (const [lock, share] of [[0, 1], [0.35, 0.65], [1, 0]]) {
-    const { ctx, bike, camera, frame } = setup();
+  for (const [lock, share] of [[0, 1], [0.35, 0.65], [0.7, 0.3], [1, 0]]) {
+    const { ctx, camera, frame } = setup();
     ctx.settings.horizonLock = lock;
-    for (let i = 0; i < 60; i++) {
-      Object.assign(bike, { lean: 0.5, speed: 0, pitch: 0, yaw: 0 });
-      ctx.input.steer = 0.5 / bike.spec.maxLean;
-      frame();
-    }
+    for (let i = 0; i < 60; i++) frame({ lean: 0.5, pitch: 0, yaw: 0 });
     assert.ok(Math.abs(tilt(camera) - 0.5 * share) < 0.03, `lock ${lock}: tilted ${tilt(camera).toFixed(3)}`);
   }
 });
@@ -107,12 +175,14 @@ test('the head turns into the bend ahead', () => {
   bike.reset(s - 4);
   const side = Math.sign(route.at(s + 15).curvature); // positive bends left, and left is positive yaw
   const drive = createAutopilot({ route });
-  for (let i = 0; i < 60; i++) {
+  let turned = 0;
+  for (let i = 0; i < 120; i++) {
     bike.speed = 9;
     drive(bike, ctx.input);
     frame();
+    const now = Math.atan2(Math.sin(yawOf(camera) - bike.view.yaw), Math.cos(yawOf(camera) - bike.view.yaw));
+    if (Math.abs(now) > Math.abs(turned)) turned = now;
   }
-  const turned = Math.atan2(Math.sin(yawOf(camera) - bike.view.yaw), Math.cos(yawOf(camera) - bike.view.yaw));
   assert.ok(turned * side > 0.03 && Math.abs(turned) <= CAMERA.bendLimit + 0.02, `turned ${turned.toFixed(3)}`);
 });
 
@@ -127,26 +197,16 @@ test('looking around is limited and comes back to the centre', () => {
   assert.ok(between(yawOf(camera), bike.view.yaw) < 0.03);
 });
 
-test('a fall lowers and tips the view without spinning it, and a restart stands it up at once', () => {
+test('a fall lowers and tips the view without spinning it, however far the bike lies over', () => {
   const { bike, camera, frame } = setup();
   frame();
   const yaw = yawOf(camera);
   bike.state = 'fallen';
-  let last = camera.quaternion.clone();
-  for (let i = 0; i < 180; i++) {
-    bike.yaw += 0.1; // the bike may slide round
-    bike.lean = Math.min(1.5, bike.lean + 0.05);
-    frame();
-    assert.ok(last.angleTo(camera.quaternion) < 0.09, 'tipped too fast');
-    last = camera.quaternion.clone();
-  }
+  for (let i = 0; i < 120; i++) frame({ lean: 1.32, yaw: yaw + i * 0.1 }); // the bike may slide round
+  assert.equal(bike.state, 'fallen');
   assert.ok(camera.position.y - bike.view.position.y < 0.6);
   assert.ok(Math.abs(tilt(camera)) > 0.6 && Math.abs(tilt(camera)) < 1.2);
   assert.ok(between(yawOf(camera), yaw) < 0.4, 'the view spun');
-  bike.reset(bike.s + 40);
-  frame();
-  assert.ok(Math.abs(tilt(camera)) < 0.05);
-  assert.ok(camera.position.y - bike.view.position.y > 1.2);
 });
 
 test('gauges read the bike and are redrawn only when a shown value changes', () => {

@@ -18,7 +18,12 @@ export const CAMERA = {
   widen: 7, // degrees of extra view at 40 m/s
   look: { mouse: 0.0022, pad: 1.5, yaw: 1.7, up: 0.6, down: 0.85, hold: 0.7, back: 3.5 },
   fall: { height: 0.42, aside: 0.95, behind: 0.5, roll: 0.8, pitch: -0.1, rate: 5 },
-  jump: 6, // metres between two frames that mean a restart, not riding
+  jump: 45, // metres between two frames that mean a restart elsewhere: the view cuts there at once
+  step: 0.5, // metres of a smaller one, such as the reset key: the view glides there
+  twist: 1.2, // rad/s the turn rate changes by in one frame only when knocked or reset, which glides too
+  glide: [0.9, 0.02], // seconds, and more per metre: a fall can end far from the lane
+  clear: 0.35, // metres a glide stays above the ground
+  bodyBack: 0.7, // share of the glide up from a fall after which the rider sees arms and body again
 };
 export const CHASE = { back: 3.3, up: 1.75, ahead: 5, rate: 5, lean: 0.12 };
 

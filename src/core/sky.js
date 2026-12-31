@@ -11,7 +11,7 @@ const AIR = {
   glow: [1.35, 1.22, 1.0], // horizon under the sun
   zenith: [0.10, 0.235, 0.56],
   shade: [0.24, 0.40, 0.62], // thin air in front of a near ridge
-  spread: [0.75, 1.0, 1.5], // blue is scattered over the shortest distance
+  ridges: [1200, 6500], // metres over which the first turns into the horizon
 };
 
 const vec = (v) => `vec3(${v.map((n) => n.toFixed(4)).join(', ')})`;
@@ -26,18 +26,23 @@ export function installHaze() {
   const chunk = THREE.ShaderChunk;
   chunk.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth;\n varying vec3 vFogRay;\n#endif';
   chunk.fog_vertex = '#ifdef USE_FOG\n vFogDepth = -mvPosition.z;\n vFogRay = (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz;\n#endif';
+  // The road mixes towards fogColor by its own rule, which is also the one below. The name stands for the air in that
+  // direction, so ground, plants and vehicles all fade alike.
   chunk.fog_pars_fragment = `#ifdef USE_FOG
     uniform vec3 fogColor;
     uniform float fogDensity;
     varying float vFogDepth;
     varying vec3 vFogRay;
     ${HAZE}
+    vec3 airToward(vec3 ray) {
+      return mix(${vec(AIR.shade)}, hazeToward(ray), smoothstep(${AIR.ridges.map((v) => v.toFixed(1)).join(', ')}, length(ray)));
+    }
+    #define fogColor airToward(vFogRay)
   #endif`;
   chunk.fog_fragment = `#ifdef USE_FOG
-    float fogFar = length(vFogRay);
-    vec3 fogThrough = exp(-fogDensity * fogFar * ${vec(AIR.spread)});
-    vec3 fogAir = mix(${vec(AIR.shade)}, hazeToward(vFogRay), smoothstep(0.15, 0.95, 1.0 - fogThrough.g));
-    gl_FragColor.rgb = gl_FragColor.rgb * fogThrough + fogAir * (1.0 - fogThrough);
+    float fogReach = min(vFogDepth, 1600.0) + max(vFogDepth - 1600.0, 0.0) * 0.42;
+    float fogAmount = max(1.0 - exp(-fogDensity * fogDensity * fogReach * fogReach), smoothstep(5200.0, 6900.0, vFogDepth));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogAmount);
   #endif`;
 }
 

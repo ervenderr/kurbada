@@ -1,9 +1,9 @@
 // Where the rider's eyes are and where they look. Pure maths on the bike's pose, so it can be tested without a screen.
-// Everything that moves the view is damped; only a restart may jump.
+// Everything that moves the view is damped, and standing up again glides; only a restart elsewhere cuts.
 import * as THREE from 'three';
 import { CAMERA, CHASE } from './config.js';
 
-const { clamp, lerp } = THREE.MathUtils;
+const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const damp = (from, to, rate, dt) => to + (from - to) * Math.exp(-rate * dt);
 const FACE_BACK = new THREE.Quaternion(0, 1, 0, 0); // cameras look along -Z, bikes along +Z
@@ -12,8 +12,14 @@ const Y = new THREE.Vector3(0, 1, 0);
 
 export function createHelmet({ route, settings, baseFov }) {
   const pose = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), fov: baseFov };
-  const state = { turnA: 0, turn: 0, lean: 0, pitch: 0, accel: 0, sway: 0, nod: 0, fov: baseFov, fallA: 0, fall: 0, side: 1, yaw: 0, chaseYaw: 0, chaseLean: 0, chaseY: 0, lookYaw: 0, lookPitch: 0, idle: 9, clock: 0, rough: 0 };
+  const state = { turnA: 0, turn: 0, lean: 0, pitch: 0, accel: 0, sway: 0, nod: 0, fov: baseFov, fallA: 0, fall: 0, side: 1, yaw: 0, spin: 0, chaseYaw: 0, chaseLean: 0, chaseY: 0, lookYaw: 0, lookPitch: 0, idle: 9, clock: 0, rough: 0 };
   const last = new THREE.Vector3(NaN, 0, 0);
+  const from = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() }; // where a glide starts
+  let lastYaw = 0;
+  let lastRate = 0;
+  let glide = 1; // 0..1, how far it is
+  let glideTime = 1;
+  let rising = false; // the glide is up from the ground
   const aim = {};
   const e = new THREE.Euler(0, 0, 0, 'YXZ');
   const q = new THREE.Quaternion();
@@ -55,22 +61,25 @@ export function createHelmet({ route, settings, baseFov }) {
     const { view } = bike;
     const to = (key, value, rate) => { state[key] = snap ? value : damp(state[key], value, rate, dt); };
     const riding = bike.state !== 'fallen';
-    if (riding && fallen) snap = true;
     if (!riding && !fallen) state.side = Math.sign(view.lean) || 1; // state.yaw stays at the last riding value
     fallen = !riding;
     const moving = riding && !bike.footDown;
     // Twice damped, so the head starts and stops turning smoothly. The fall is too.
     to('turnA', moving ? bendAngle(bike) : 0, CAMERA.turnRate * 1.8);
     to('turn', state.turnA, CAMERA.turnRate * 1.8);
-    to('lean', riding ? view.lean : clamp(view.lean, -0.5, 0.5), CAMERA.rollRate);
+    to('lean', riding ? view.lean : state.lean, CAMERA.rollRate);
     to('pitch', view.pitch, 7);
     to('sway', clamp(-state.accel * CAMERA.sway, -CAMERA.swayLimit, CAMERA.swayLimit), CAMERA.swayRate);
     to('nod', clamp(state.accel, -9, 9) * CAMERA.nod, CAMERA.swayRate);
-    to('fov', baseFov + CAMERA.widen * Math.min(1.2, (bike.speed / 40) ** 1.5), 2);
+    state.fov = damp(state.fov, baseFov + CAMERA.widen * Math.min(1.2, (bike.speed / 40) ** 1.5), 2, dt); // even after a restart
     to('fallA', riding ? 0 : 1, CAMERA.fall.rate);
     to('fall', state.fallA, CAMERA.fall.rate);
     to('rough', moving ? Math.min(1, bike.speed / 35) : 0, 3);
     if (riding) state.yaw = view.yaw;
+    else { // the turn it fell in runs out
+      state.yaw += state.spin * dt;
+      state.spin = damp(state.spin, 0, CAMERA.fall.rate, dt);
+    }
     state.chaseYaw = snap ? view.yaw : view.yaw + wrap(state.chaseYaw - view.yaw) * Math.exp(-CHASE.rate * dt);
     to('chaseLean', view.lean, 4);
   }
@@ -114,6 +123,7 @@ export function createHelmet({ route, settings, baseFov }) {
   return {
     pose,
     state,
+    get rising() { return rising && glide < CAMERA.bodyBack; }, // still too low for the rider's own body to look right
     // Acceleration comes from equal steps: the time between frames is too uneven to divide by.
     fixedUpdate(dt, bike) {
       const change = (bike.speed - lastSpeed) / dt;
@@ -121,20 +131,41 @@ export function createHelmet({ route, settings, baseFov }) {
       if (Math.abs(change) < 25) state.accel = damp(state.accel, change, 7, dt);
     },
     update(dt, bike, input, mode = 'rider') {
-      const { position } = bike.view;
-      const snap = !(last.distanceTo(position) < CAMERA.jump);
+      const { position, yaw } = bike.view;
+      const moved = last.distanceTo(position);
+      const cut = !(moved < CAMERA.jump);
+      const riding = bike.state !== 'fallen';
+      const rate = dt ? wrap(yaw - lastYaw) / dt : lastRate;
+      const placed = cut || moved > Math.max(CAMERA.step, bike.speed * dt * 2) || (riding && (fallen || Math.abs(rate - lastRate) > CAMERA.twist));
       last.copy(position);
-      if (snap) {
+      lastYaw = yaw;
+      lastRate = placed ? NaN : rate; // a jump's own rate says nothing about the next frame
+      if (placed) {
         state.accel = 0;
         lastSpeed = bike.speed;
+        glide = cut ? 1 : 0;
+        glideTime = CAMERA.glide[0] + CAMERA.glide[1] * (moved || 0);
+        rising = fallen;
+        from.position.copy(pose.position).sub(position); // relative, so riding off during a glide does not stretch it
+        from.quaternion.copy(pose.quaternion);
       }
       state.clock += dt;
       look(dt, input);
-      follow(dt, bike, snap);
-      if (mode === 'chase') chase(dt, bike, snap);
+      if (riding) state.spin = placed || !dt ? 0 : rate;
+      follow(dt, bike, placed);
+      if (mode === 'chase') chase(dt, bike, placed);
       else {
         rider(bike);
-        state.chaseY = bike.view.position.y + CHASE.up;
+        state.chaseY = position.y + CHASE.up;
+      }
+      if (glide < 1) {
+        glide = Math.min(1, glide + dt / glideTime);
+        const share = smoothstep(glide, 0, 1);
+        v.copy(from.position).add(position);
+        pose.position.lerpVectors(v, pose.position, share);
+        const ground = route.groundHeight(pose.position.x, pose.position.z);
+        pose.position.y = Math.max(pose.position.y, ground + CAMERA.clear * Math.min(1, 4 - 4 * share));
+        pose.quaternion.slerp(from.quaternion, 1 - share);
       }
       return pose;
     },

@@ -8,7 +8,6 @@ import { SUN_DIR, installHaze, paintSky } from './sky.js';
 
 export const SHADOW_ONLY = 2; // layer of objects that cast a shadow but are not drawn
 
-
 installHaze();
 
 const LIGHT = {
@@ -17,7 +16,7 @@ const LIGHT = {
   sky: 0.72, // strength of the light and reflections from the sky
   ground: 0x3d4a2c, // sunlit slopes seen from above, for light from below
   exposure: 0.8,
-  haze: 0.00017, // per metre
+  haze: 0.0005, // per metre, squared exponential
   shadowRange: 55, // metres each way from the middle of the shadow map
   shadowAhead: 38, // the middle lies this far in front of the rider
 };
@@ -78,7 +77,7 @@ export function createRenderer(container) {
     new BloomEffect({ intensity: 0.35, luminanceThreshold: 1, luminanceSmoothing: 0.3, mipmapBlur: true }),
     new VignetteEffect({ offset: 0.3, darkness: 0.4 }),
     new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }),
-    new HueSaturationEffect({ saturation: 0.14 }),
+    new HueSaturationEffect({ saturation: 0.02 }),
   ));
   composer.addPass(new EffectPass(camera, new SMAAEffect()));
 
