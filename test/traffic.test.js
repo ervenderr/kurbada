@@ -266,3 +266,29 @@ test('oncoming drivers leave a bus the room to finish going round a stopped play
   assert.ok(bus.s > 1210, `the bus is still at ${(bus.s - 1190).toFixed(1)} m`);
   assert.ok(coming.every((v) => v.s < 1180), `oncoming at ${coming.map((v) => (v.s - 1190).toFixed(0))} m`);
 });
+
+test('nobody stays behind a slow player with a clear road, and all keep off the barrier', () => {
+  const RAIL = 5.215;
+  for (const seed of [555, 7919 * 2, 7919 * 7]) {
+    const world = ride(seed, { s: 2000, kmh: 20, stops: false });
+    const { list } = world.ctx.traffic;
+    const behind = new Map();
+    for (let i = 0; i < 5 * MINUTE; i++) {
+      world.step();
+      for (const v of list) {
+        const gap = world.bike.s - v.s;
+        if (v.kind === 'motorcycle' && v.dir > 0 && gap > 0 && gap < 30) {
+          behind.set(v.id, (behind.get(v.id) ?? 0) + STEP.dt);
+          assert.ok(behind.get(v.id) < 90, `motorcycle ${v.id} still behind after 90 s`);
+        }
+        if (i % 6 || Math.abs(v.offset) + v.wide < 4.8 || v.s < 0 || v.s > route.length) continue;
+        for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+          const px = v.position.x + Math.sin(v.yaw) * v.half.z * z - Math.cos(v.yaw) * v.half.x * x;
+          const pz = v.position.z + Math.cos(v.yaw) * v.half.z * z + Math.sin(v.yaw) * v.half.x * x;
+          const at = route.project(px, pz, v.s, 20);
+          if (at) assert.ok(Math.abs(at.offset) < RAIL, `a ${v.kind} is ${(Math.abs(at.offset) - RAIL).toFixed(2)} m into the barrier at ${v.s.toFixed(0)} m`);
+        }
+      }
+    }
+  }
+});
