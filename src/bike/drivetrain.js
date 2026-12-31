@@ -2,15 +2,16 @@
 import { DRIVE } from './config.js';
 import { clamp, mix } from './math.js';
 
+const { efficiency } = DRIVE;
 const RAD = (2 * Math.PI) / 60;
 
-function torqueShare(share) {
-  const { curve } = DRIVE;
-  if (share <= curve[0][0]) return curve[0][1];
+// Newton metres at the crank with the throttle wide open.
+export function torqueAt({ curve }, rpm) {
+  if (rpm <= curve[0][0]) return curve[0][1];
   for (let i = 1; i < curve.length; i++) {
-    if (share > curve[i][0]) continue;
+    if (rpm > curve[i][0]) continue;
     const [a, b] = [curve[i - 1], curve[i]];
-    return mix(a[1], b[1], (share - a[0]) / (b[0] - a[0]));
+    return mix(a[1], b[1], (rpm - a[0]) / (b[0] - a[0]));
   }
   return 0;
 }
@@ -51,9 +52,8 @@ export function createDrivetrain() {
       const rpm = Math.max(wheelRpm, slipping);
       box.rpm += (rpm - box.rpm) * (1 - Math.exp(-dt / DRIVE.rpmTime));
       if (box.cut > 0) return 0;
-      const share = rpm / engine.redline;
-      const drag = wheelRpm > slipping ? engine.braking * share : 0;
-      const torque = engine.torque * (throttle * torqueShare(share) * DRIVE.efficiency - (1 - throttle) * drag);
+      const drag = wheelRpm > slipping ? (engine.braking * rpm) / engine.redline : 0;
+      const torque = throttle * torqueAt(engine, rpm) * (engine.automatic ? efficiency.belt : efficiency.chain) - (1 - throttle) * drag;
       return (torque * engine.redline * RAD) / reach;
     },
   };

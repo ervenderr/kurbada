@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GRAVITY, STEP } from '../src/config.js';
 import { BIKES, DRIVE } from '../src/bike/config.js';
+import { torqueAt } from '../src/bike/drivetrain.js';
 import { createAutopilot } from '../src/core/autopilot.js';
 import { createLoop } from '../src/core/loop.js';
 import { carPark, keyboardRider, madeRoad, mount } from './bike-helpers.js';
@@ -22,15 +23,37 @@ function cruise(kind, speed, route = carPark()) {
   return rig;
 }
 
+// The makers' figures for the Philippine models. The Dominar's power is the lead's choice between two published ones.
+const PUBLISHED = {
+  scooter: { name: 'Honda Click125', cc: 124.9, mass: 111, wheelbase: 1.28, seatHeight: 0.769, watts: [11.5 * 745.7, 8500], torque: [10.8, 5000] },
+  underbone: { name: 'Suzuki Raider R150 Fi', cc: 147.3, mass: 109, wheelbase: 1.28, seatHeight: 0.765, gears: 6, watts: [18.2 * 745.7, 10000], torque: [13.8, 8500] },
+  big: { name: 'Kawasaki Dominar 400', cc: 373, gears: 6, watts: [40 * 735.5, 8800], torque: [35] },
+};
+
 for (const kind of KINDS) {
   const spec = BIKES[kind];
+
+  test(`${kind}: its spec and its engine are the real bike's`, () => {
+    const { gears, watts: [watts, atRpm], torque: [torque, torqueRpm], ...same } = PUBLISHED[kind];
+    for (const [key, value] of Object.entries(same)) assert.equal(spec[key], value, key);
+    const { engine } = spec;
+    if (gears) assert.equal(engine.reach.length, gears);
+    const revs = Array.from({ length: engine.redline / 100 }, (_, i) => (i + 1) * 100);
+    const power = (rpm) => (torqueAt(engine, rpm) * rpm * Math.PI) / 30;
+    const best = (of) => revs.reduce((a, b) => (of(b) > of(a) ? b : a));
+    const [strongest, fastest] = [best((rpm) => torqueAt(engine, rpm)), best(power)];
+    close(torqueAt(engine, strongest), torque, 0.01, 'peak torque');
+    if (torqueRpm) close(strongest, torqueRpm, 0.03, 'its rpm');
+    close(power(fastest), watts, 0.01, 'peak power');
+    close(fastest, atRpm, 0.03, 'its rpm');
+  });
 
   test(`${kind}: 0 to 60 km/h and top speed are what its spec says`, () => {
     const { bike, run, falls } = mount(kind, flat);
     const to60 = run(30, { throttle: 1 }, () => bike.speed >= 60 * KMH);
-    close(to60, spec.to60, 0.1, '0 to 60');
+    close(to60, spec.to60, 0.03, '0 to 60');
     run(90, { throttle: 1 });
-    close(bike.speed, spec.topSpeed, 0.1, 'top speed');
+    close(bike.speed, spec.topSpeed, 0.03, 'top speed');
     assert.equal(falls.length, 0);
   });
 
