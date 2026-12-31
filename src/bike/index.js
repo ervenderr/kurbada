@@ -1,58 +1,253 @@
-// SKELETON riding model, to be replaced by the Bike builder. The public shape of ctx.bike stays.
+// The riding model on ctx.bike. No physics engine: forces along the road give speed, lean gives turn rate.
 import { GRAVITY } from '../config.js';
-import { BIKES, START } from './config.js';
+import { BIKES, DRIVE, FALL, HANDS, RIDE, RIDER_MASS, START, SURFACES, SUSPENSION, TOUCH } from './config.js';
+import { clearPlace, touchedBarrier, touchedVehicle } from './contact.js';
+import { createDrivetrain } from './drivetrain.js';
+import { clamp, mix, settle, smooth, toward, wrap } from './math.js';
+
+const VIEW_ANGLES = ['yaw', 'lean', 'pitch'];
+const AXES = ['x', 'y', 'z'];
 
 export function create(ctx) {
   const { route, input, events } = ctx;
-  const p = {};
+  const p = {}; // the road under the bike
+  const drivetrain = createDrivetrain();
+  const lean = { x: 0, v: 0 }; // without the shaking that bike.lean shows
+  const heave = { x: 0, v: 0 };
+  const pitch = { x: 0, v: 0 };
+  const before = { position: { x: 0, y: 0, z: 0 }, yaw: 0, lean: 0, pitch: 0 };
+  const edge = route.halfWidth + route.shoulder;
+  let hand = 0; // steering after smoothing, -1..1
+  let loss = 0; // 0..1, how far a slide has gone towards a fall
+  let clock = 0;
+  let down = 0; // seconds since the fall
+  let side = 1; // the side it fell on
+  let slideYaw = 0;
+
   const bike = {
     kind: ctx.settings.bike, spec: BIKES[ctx.settings.bike],
     s: 0, offset: 0, position: { x: 0, y: 0, z: 0 }, yaw: 0, lean: 0, pitch: 0, speed: 0, steerAngle: 0,
-    throttle: 0, brake: 0, rpm: 0, gear: 1, state: 'riding',
+    throttle: 0, brake: 0, rpm: 0, gear: 1, state: 'riding', footDown: true, surface: 'asphalt', slip: 0,
     view: { position: { x: 0, y: 0, z: 0 }, yaw: 0, lean: 0, pitch: 0 },
     choose(kind) {
       if (!BIKES[kind]) throw new Error(`Unknown bike: ${kind}`);
       bike.kind = kind;
       bike.spec = BIKES[kind];
+      drivetrain.reset(bike.spec.engine);
       events.emit('bike', { kind });
     },
     reset(s = bike.s, offset = START.offset) {
       route.place(s, offset, p);
-      Object.assign(bike, { s, offset, yaw: p.yaw, lean: 0, pitch: Math.atan(p.grade), speed: 0, steerAngle: 0, state: 'riding' });
-      Object.assign(bike.position, { x: p.x, y: p.y, z: p.z });
-      before = snapshot();
+      Object.assign(bike, {
+        s, offset, yaw: p.yaw, lean: 0, pitch: Math.atan(p.grade), speed: 0, steerAngle: 0, state: 'riding',
+        throttle: 0, brake: 0, footDown: true, surface: surfaceAt(offset), slip: 0,
+      });
+      bike.position.x = p.x;
+      bike.position.y = p.y;
+      bike.position.z = p.z;
+      lean.x = lean.v = heave.x = heave.v = pitch.v = hand = loss = down = 0;
+      pitch.x = bike.pitch;
+      drivetrain.reset(bike.spec.engine);
+      showEngine();
+      remember();
     },
   };
-  const snapshot = () => ({ x: bike.position.x, y: bike.position.y, z: bike.position.z, yaw: bike.yaw, lean: bike.lean, pitch: bike.pitch });
-  let before = snapshot();
+
+  function remember() {
+    for (const k of AXES) before.position[k] = bike.position[k];
+    for (const k of VIEW_ANGLES) before[k] = bike[k];
+  }
+
+  function surfaceAt(offset) {
+    const out = Math.abs(offset);
+    if (out <= route.halfWidth) return 'asphalt';
+    return out <= edge ? 'shoulder' : 'ground';
+  }
+
+  function showEngine() {
+    bike.gear = drivetrain.box.gear;
+    bike.rpm = drivetrain.box.rpm;
+  }
+
+  function moveHands(dt) {
+    const pressing = Math.abs(input.steer) > Math.abs(hand) && input.steer * hand >= 0;
+    hand = toward(hand, input.steer, (pressing ? HANDS.steerOn : HANDS.steerOff) * (bike.spec.agility / bike.spec.maxLean) * dt);
+    bike.throttle = toward(bike.throttle, input.throttle, (input.throttle > bike.throttle ? HANDS.throttleOn : HANDS.throttleOff) * dt);
+    bike.brake = toward(bike.brake, input.brake, (input.brake > bike.brake ? HANDS.brakeOn : HANDS.brakeOff) * dt);
+  }
+
+  // Lean and turn rate (positive to the right) before grip has its say. `load` is the turn the tyres must carry: the
+  // rider's body soaks up the flick of tipping in and standing up, so only the steady part counts.
+  function steer(dt) {
+    const { spec, speed: v } = bike;
+    const leaning = smooth(...RIDE.walk, v);
+    const bend = hand * mix(Math.tan(RIDE.barMax) / spec.wheelbase, 1 / RIDE.tightest, leaning);
+    const goal = clamp(Math.atan((bend * v * v) / GRAVITY), -spec.maxLean, spec.maxLean);
+    const limited = mix(goal, clamp(goal, -Math.abs(hand) * spec.maxLean, Math.abs(hand) * spec.maxLean), leaning);
+    const rate = (RIDE.leanSpeed * spec.agility) / (1 + v / RIDE.leanSlowdown);
+    const push = settle(lean, limited, rate, RIDE.leanDamping, dt);
+    // To tip the bike right its wheels must first run left: the same balance gives the steady turn and the countersteer.
+    const fast = Math.max(v, RIDE.walk[0]);
+    const steady = (GRAVITY * Math.tan(lean.x)) / fast;
+    const counter = (spec.cgHeight * push) / fast;
+    const turn = mix(bend * v, steady - counter, leaning);
+    const barBend = mix(bend, (steady - counter * RIDE.counter) / fast, leaning);
+    bike.steerAngle = clamp(Math.atan(spec.wheelbase * barBend), -RIDE.barMax, RIDE.barMax);
+    return { turn, load: mix(bend * v, steady, leaning) };
+  }
+
+  // Slope the bike climbs in the direction it points.
+  const climb = () => p.grade * Math.cos(bike.yaw - p.yaw);
+
+  // Sets the speed and returns the turn rate the tyres can hold.
+  function drive({ turn, load }, dt) {
+    const { spec, speed: v } = bike;
+    const ground = SURFACES[bike.surface];
+    const mass = spec.mass + RIDER_MASS;
+    const grip = spec.grip * ground.grip * GRAVITY;
+    const lever = spec.cgHeight / spec.wheelbase; // how strongly speeding up or braking moves weight between the wheels
+    const traction = Math.min((grip * 0.5) / (1 - spec.grip * ground.grip * lever), (GRAVITY * 0.5) / lever);
+    const engine = Math.min(drivetrain.push(spec.engine, bike.throttle, v, dt) / mass, traction);
+    const braking = Math.min(bike.brake * spec.brake, (GRAVITY * 0.5) / lever);
+    const use = Math.hypot(load * v, engine - braking) / grip;
+    const held = use > 1 ? 1 / use : 1;
+    const air = (0.5 * DRIVE.airDensity * spec.dragArea * v * v) / mass;
+    const resist = v > 0 ? DRIVE.rolling * GRAVITY + ground.drag + air : 0;
+    const standing = v < RIDE.footDown && bike.throttle < 0.02; // a foot holds it on a slope
+    const accel = standing ? -v / dt : (engine - braking) * held - resist - GRAVITY * climb();
+    const next = Math.max(0, v + accel * dt);
+    bike.speed = next;
+    bike.slip = clamp((use - RIDE.slipFrom) / (1.2 - RIDE.slipFrom), 0, 1);
+    loss = Math.max(0, loss + (use > 1 ? (use - 1) * RIDE.loseGrip : -RIDE.regain) * dt);
+    return { turn: turn * held, accel: (next - v) / dt };
+  }
+
+  function move(yaw, distance) {
+    bike.position.x += Math.sin(yaw) * distance;
+    bike.position.z += Math.cos(yaw) * distance;
+    const at = route.project(bike.position.x, bike.position.z, bike.s);
+    const was = bike.offset;
+    bike.s = at.s;
+    bike.offset = at.offset;
+    route.at(bike.s, p);
+    return was;
+  }
+
+  // Keeps the bike on its side of a barrier. Returns the speed it hit with, or null.
+  function meetBarrier(yaw, was) {
+    const stop = touchedBarrier(ctx.roadside?.barriers, bike.s, bike.offset, was);
+    if (stop === null) return null;
+    const back = bike.offset - stop;
+    bike.position.x += Math.cos(p.yaw) * back;
+    bike.position.z -= Math.sin(p.yaw) * back;
+    bike.offset = stop;
+    const outward = -Math.sin(yaw - p.yaw) * bike.speed; // to the right of the road
+    return Math.max(0, outward * Math.sign(back));
+  }
+
+  function scrape(into, dt) {
+    const off = wrap(bike.yaw - p.yaw);
+    const along = Math.cos(off) < 0 ? Math.PI : 0;
+    bike.yaw -= wrap(off - along) * (1 + TOUCH.bounce);
+    bike.speed = Math.max(0, bike.speed - into * 0.5 - TOUCH.scrape * dt);
+    bike.slip = Math.max(bike.slip, 0.6);
+    lean.x *= 0.8;
+    lean.v = 0;
+  }
+
+  // The road's own bumps, plus rough ground off the asphalt.
+  function bumpAt(s) {
+    const { rough } = SURFACES[bike.surface];
+    return (route.bump?.(s, bike.offset) ?? 0) + rough * (Math.sin(s * 2.3) * 0.6 + Math.sin(s * 5.1 + 1) * 0.4);
+  }
+
+  function suspend(accel, dt) {
+    const { spec, surface } = bike;
+    const reach = spec.wheelbase / 2;
+    const front = bumpAt(bike.s + reach);
+    const rear = bumpAt(bike.s - reach);
+    settle(heave, (front + rear) / 2, SUSPENSION.heave.rate, SUSPENSION.heave.damping, dt);
+    const slope = Math.atan(climb());
+    settle(pitch, slope + (front - rear) / spec.wheelbase + accel * spec.dive, SUSPENSION.pitch.rate, SUSPENSION.pitch.damping, dt);
+    bike.position.y = groundY() + heave.x;
+    bike.pitch = pitch.x;
+    const walking = bike.footDown ? 0 : 1 - smooth(1, RIDE.walk[1], bike.speed);
+    const sway = RIDE.sway * walking * (Math.sin(clock * 2.3) + 0.5 * Math.sin(clock * 3.9));
+    const shake = SURFACES[surface].rough * SUSPENSION.shake * Math.min(1, bike.speed / 5) * Math.sin(bike.s * 3.7);
+    bike.lean = lean.x + sway + shake;
+  }
+
+  const groundY = () => (bike.surface === 'ground' ? route.groundHeight(bike.position.x, bike.position.z) : p.y);
+
+  function leftTheRoad() {
+    if (bike.surface !== 'ground') return false;
+    return Math.abs(bike.offset) > edge + FALL.pastShoulder || Math.abs(groundY() - p.y) > FALL.drop;
+  }
+
+  function fall(reason, speed = bike.speed) {
+    side = Math.sign(lean.x) || 1;
+    slideYaw = bike.yaw;
+    down = 0;
+    Object.assign(bike, { state: 'fallen', throttle: 0, brake: 0, footDown: false, slip: 0 });
+    events.emit('fall', { reason, speed });
+  }
+
+  // Waits for a gap in the traffic if there is none.
+  function standUp() {
+    const s = clearPlace(ctx.traffic?.list, bike.s, route.length);
+    if (s !== null) bike.reset(s);
+  }
+
+  function slide(dt) {
+    down += dt;
+    bike.speed = Math.max(0, bike.speed - FALL.slide * dt);
+    const was = move(slideYaw, bike.speed * dt);
+    bike.surface = surfaceAt(bike.offset);
+    if (meetBarrier(slideYaw, was) !== null) {
+      slideYaw = p.yaw + (Math.cos(slideYaw - p.yaw) < 0 ? Math.PI : 0);
+      bike.speed *= 0.6;
+    }
+    if (touchedVehicle(bike, ctx.traffic?.list)) bike.speed = 0;
+    lean.x += (side * FALL.lean - lean.x) * (1 - Math.exp(-FALL.leanRate * dt));
+    drivetrain.push(bike.spec.engine, 0, 0, dt);
+    showEngine();
+    suspend(0, dt);
+    if (down >= FALL.seconds) standUp();
+  }
+
+  function ride(dt) {
+    moveHands(dt);
+    const { turn, accel } = drive(steer(dt), dt);
+    showEngine();
+    bike.yaw -= turn * dt;
+    const was = move(bike.yaw + (turn * dt) / 2, bike.speed * dt);
+    bike.surface = surfaceAt(bike.offset);
+    bike.footDown = bike.speed < RIDE.footDown;
+    const hit = bike.speed;
+    const into = meetBarrier(bike.yaw, was);
+    if (into !== null) scrape(into, dt);
+    suspend(accel, dt);
+    if (into > TOUCH.barrierFall) fall('barrier', hit);
+    else if (touchedVehicle(bike, ctx.traffic?.list)) fall('vehicle');
+    else if (leftTheRoad()) fall('offroad');
+    else if (loss > 1) fall('grip');
+  }
+
   bike.reset(START.s);
   ctx.bike = bike;
 
   return {
     fixedUpdate(dt) {
-      before = snapshot();
-      const { spec } = bike;
-      if (input.take('reset')) bike.reset();
-      bike.throttle = input.throttle;
-      bike.brake = input.brake;
-      const pull = ((60 / 3.6) / spec.to60) * bike.throttle * (1 - (bike.speed / spec.topSpeed) ** 2);
-      bike.speed = Math.max(0, bike.speed + (pull - bike.brake * spec.brake - 0.25) * dt);
-      bike.lean += (input.steer * spec.maxLean - bike.lean) * (1 - Math.exp(-5 * dt));
-      bike.yaw -= ((GRAVITY * Math.tan(bike.lean)) / Math.max(bike.speed, 4)) * Math.min(1, bike.speed / 4) * dt;
-      bike.position.x += Math.sin(bike.yaw) * bike.speed * dt;
-      bike.position.z += Math.cos(bike.yaw) * bike.speed * dt;
-      const at = route.project(bike.position.x, bike.position.z, bike.s);
-      bike.s = at.s;
-      bike.offset = at.offset;
-      route.at(bike.s, p);
-      bike.position.y = p.y;
-      bike.pitch = Math.atan(p.grade);
+      remember();
+      clock += dt;
+      if (input.take('reset')) standUp();
+      else if (bike.state === 'fallen') slide(dt);
+      else ride(dt);
     },
     update(dt, alpha) {
       const { view } = bike;
-      const mix = (a, b) => a + (b - a) * alpha;
-      for (const k of ['x', 'y', 'z']) view.position[k] = mix(before[k], bike.position[k]);
-      for (const k of ['yaw', 'lean', 'pitch']) view[k] = mix(before[k], bike[k]);
+      for (const k of AXES) view.position[k] = mix(before.position[k], bike.position[k], alpha);
+      for (const k of VIEW_ANGLES) view[k] = mix(before[k], bike[k], alpha);
     },
   };
 }
