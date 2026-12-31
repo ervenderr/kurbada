@@ -81,13 +81,14 @@ export function describe({ kind, side: way, count }) {
 // One ride from start to finish. Call `step` once per simulation step while riding.
 export function createTrip(route, pace) {
   const finish = finishOf(route);
+  const startTime = new Date().setHours(TRIP.startHour, 0, 0, 0);
   let t;
   const trip = {
     begin(s) {
       t = { from: s, s, seconds: 0, metres: 0, top: 0, falls: 0, own: 0, expected: 0 };
     },
     step(s, speed, dt) {
-      if (Math.abs(s - t.s) < TRIP.jump) {
+      if (speed > PACE.standing && Math.abs(s - t.s) < TRIP.jump) {
         const fade = Math.exp(-dt / PACE.memory);
         t.own = t.own * fade + dt;
         t.expected = Math.max(0, t.expected * fade + pace.between(t.s, s));
@@ -98,6 +99,7 @@ export function createTrip(route, pace) {
       t.s = s;
     },
     fall: () => { t.falls += 1; },
+    get now() { return startTime + t.seconds * 1000; }, // the time of day in the scene, not the computer's
     get distanceLeft() { return Math.max(0, finish - t.s); },
     get secondsLeft() {
       const slower = (t.own + PACE.prior) / (t.expected + PACE.prior); // the rider's pace against the expected one

@@ -11,6 +11,7 @@ export function create(ctx) {
   const pace = createPace(route);
   const manoeuvres = findManoeuvres(route);
   const trip = createTrip(route, pace);
+  ctx.clock = () => trip.now; // one time of day for everything that shows it
   events.on('fall', () => trip.fall());
   const step = { fixedUpdate: (dt) => trip.step(ctx.bike.s, ctx.bike.speed, dt) };
   if (ctx.headless) return step;

@@ -36,7 +36,7 @@ export function createGps({ route, manoeuvres, trip, limit }) {
 
   function showArrival(s) {
     const { secondsLeft, distanceLeft } = trip;
-    setText($('eta'), clock.format(Date.now() + secondsLeft * 1000));
+    setText($('eta'), clock.format(trip.now + secondsLeft * 1000));
     setText($('eta-left'), showMinutes(secondsLeft));
     setText($('eta-distance'), `${(distanceLeft / 1000).toFixed(2)} km`);
     const share = s / route.length;

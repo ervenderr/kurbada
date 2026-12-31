@@ -4,6 +4,7 @@ import { STEP } from '../src/config.js';
 import { create as createBike } from '../src/bike/index.js';
 import { createAutopilot } from '../src/core/autopilot.js';
 import { TRIP } from '../src/hud/config.js';
+import { create as createHud } from '../src/hud/index.js';
 import { createPace, createTrip, describe, findManoeuvres, finishOf, nextManoeuvre, showDistance, showDuration } from '../src/hud/nav.js';
 import { headless, realRoute } from './world.js';
 
@@ -90,6 +91,41 @@ test('finish statistics count falls, survive being moved after one, and start ag
   trip.begin(500);
   assert.deepEqual([trip.stats.falls, trip.stats.from, trip.stats.metres], [0, 500, 0]);
   assert.equal(createTrip(route, pace).stats.average, 0);
+});
+
+test('a stop is not a slow pace: the ETA holds while standing and stays right after it', () => {
+  for (const before of [0, 1000, 3000]) {
+    for (const stop of [15, 60, 300]) {
+      const trip = createTrip(route, pace);
+      let s = 4000 - before;
+      trip.begin(s);
+      const go = () => { const v = pace.speedAt(s); s += v * STEP.dt; trip.step(s, v, STEP.dt); };
+      while (s < 4000) go();
+      const arrival = trip.now + trip.secondsLeft * 1000;
+      for (let t = 0; t < stop; t += STEP.dt) trip.step(s, 0, STEP.dt);
+      const late = (trip.now + trip.secondsLeft * 1000 - arrival) / 1000;
+      assert.ok(Math.abs(late - stop) < 0.1, `a stop of ${stop} s moves the arrival by ${late} s`);
+      while (s < finish - 500) {
+        const real = pace.between(s, finish);
+        assert.ok(Math.abs(trip.secondsLeft / real - 1) < 0.1, `${before} m, then ${stop} s standing, at ${s.toFixed(0)} m: said ${trip.secondsLeft}, takes ${real}`);
+        go();
+      }
+    }
+  }
+});
+
+test('the clock is the one of the scene: mid-morning at the start, whatever the computer says', () => {
+  const trip = createTrip(route, pace);
+  trip.begin(15);
+  const start = new Date(trip.now);
+  assert.deepEqual([start.getHours(), start.getMinutes()], [10, 0]);
+  for (let i = 0; i < 60 * 90; i++) trip.step(15, 0, 1 / 60);
+  assert.ok(Math.abs(trip.now - start - 90000) < 1);
+  const arrival = new Date(trip.now + trip.secondsLeft * 1000);
+  assert.ok(arrival.getHours() === 10 && arrival.getMinutes() < 20, String(arrival));
+  const ctx = headless(route);
+  createHud(ctx);
+  assert.equal(new Date(ctx.clock()).getHours(), 10);
 });
 
 test('manoeuvres on the real road: hairpins and sharp bends with the right side, wiggles left out', () => {

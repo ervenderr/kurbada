@@ -104,6 +104,11 @@ test('the Click is soft, the Raider screams at the top and the Dominar is the de
   assert.ok(onLaptop(dominar.mid) > 1.1 * onLaptop(raider.mid) && onLaptop(raider.mid) > 1.1 * onLaptop(click.mid), `loud: ${[click, raider, dominar].map((b) => onLaptop(b.mid))}`);
 });
 
+test('the Dominar gets buzzier all the way to the redline', () => {
+  const [low, mid, top] = [4000, 5225, 9025].map((rpm) => sharpness(play('big', rpm, 1), 1000));
+  assert.ok(mid > low * 1.05 && top > 1.4 * mid, `${low}, ${mid}, ${top}`);
+});
+
 test('the Dominar barks when the throttle opens, then settles', () => {
   const fill = createEngineVoice(RIDER_ENGINES.big, RATE);
   const shut = new Float32Array(RATE);
